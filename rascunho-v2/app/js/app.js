@@ -1,0 +1,299 @@
+/* Telas e navegação. */
+(function (TR) {
+  var $app = document.getElementById('app');
+  var estado = { aba: 'treino', exs: [], exMap: {}, planos: [], sessoes: [], medidas: [], saude: [], perfil: null, periodo: 90 };
+  var RASCUNHO = 'treino-rascunho';
+  var GRUPO_COR = { Peitoral: '#FF8A3D', Ombros: '#F2C14E', 'Tríceps': '#E8A0BF', Dorsais: '#6FB6FF', 'Bíceps': '#8FD3C8', 'Trapézio': '#9AA8FF', Coxa: '#5FD08A', 'Glúteo': '#C59BFF', Panturrilha: '#B8D46A', Abdome: '#D9D2B6', Outros: '#8E8D84' };
+
+  function carregar() {
+    return Promise.all(['exercicios', 'planos', 'sessoes', 'medidas', 'saude'].map(TR.db.todos).concat([TR.db.perfil()])).then(function (r) {
+      estado.exs = r[0]; estado.exMap = {}; r[0].forEach(function (e) { estado.exMap[e.id] = e; }); TR.m.ex = estado.exMap;
+      estado.planos = r[1].sort(function (a, b) { return a.letra.localeCompare(b.letra); });
+      estado.sessoes = r[2].sort(function (a, b) { return b.data.localeCompare(a.data); });
+      estado.medidas = r[3].sort(function (a, b) { return b.data.localeCompare(a.data); });
+      estado.saude = r[4]; estado.perfil = r[5];
+    });
+  }
+  function nomeEx(id) { return (estado.exMap[id] || {}).nome || id; }
+  function grupoEx(id) { return (estado.exMap[id] || {}).grupamento || 'Outros'; }
+  function toast(msg, acao, fn) {
+    var t = document.getElementById('toast');
+    t.innerHTML = '<span>' + msg + '</span>' + (acao ? '<button>' + acao + '</button>' : '');
+    t.classList.add('on');
+    if (acao) t.querySelector('button').onclick = function () { t.classList.remove('on'); fn(); };
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('on'); }, 6000);
+  }
+  function atualizarXp() {
+    return TR.gam.recalcular().then(function (g) {
+      document.getElementById('xp-chip').textContent = 'Nv ' + g.nivel.n + ' · ' + TR.fmt(g.xp || g.perfil.xp, 0) + ' XP';
+      estado.gam = g;
+    });
+  }
+  // Apagar com desfazer (o app antigo apagava sem confirmação).
+  function apagarComDesfazer(store, obj, rotulo) {
+    if (!confirm('Apagar ' + rotulo + '?')) return;
+    TR.db.apagar(store, obj.id).then(recarregar).then(function () {
+      toast(rotulo.charAt(0).toUpperCase() + rotulo.slice(1) + ' apagado.', 'Desfazer', function () { TR.db.salvar(store, obj).then(recarregar); });
+    });
+  }
+  function recarregar() { return carregar().then(atualizarXp).then(render); }
+
+  // ---------- Treino ----------
+  function telaTreino() {
+    var r = lerRascunho();
+    if (r) return telaSessao(r);
+    if (!estado.planos.length) return vazio();
+    var ultimaPorPlano = {};
+    estado.sessoes.forEach(function (s) { if (s.planoId && !ultimaPorPlano[s.planoId]) ultimaPorPlano[s.planoId] = s; });
+    var ultima = estado.sessoes[0], idx = ultima ? estado.planos.findIndex(function (p) { return p.id === ultima.planoId; }) : -1;
+    var prox = estado.planos[(idx + 1) % estado.planos.length];
+    var seg = TR.semana(TR.hoje()), dias = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+    var feitos = {}; estado.sessoes.forEach(function (s) { feitos[s.data] = true; });
+    var h = '<div class="semana">' + dias.map(function (l, i) { var d = TR.somaDias(seg, i); return '<span class="' + (feitos[d] ? 'feito ' : '') + (d === TR.hoje() ? 'hoje' : '') + '">' + l + '</span>'; }).join('') + '</div>';
+    h += '<div class="sobre">Escolha o treino de hoje</div>';
+    estado.planos.forEach(function (p) {
+      var u = ultimaPorPlano[p.id], grupos = [];
+      p.itens.forEach(function (it) { var g = grupoEx(it.exercicioId); if (grupos.indexOf(g) < 0) grupos.push(g); });
+      h += '<div class="card plano' + (p === prox ? ' prox' : '') + '" data-plano="' + p.id + '"><div class="letra" style="color:' + (GRUPO_COR[grupos[0]] || 'var(--acao)') + '">' + TR.esc(p.letra) + '</div><div style="flex:1"><div style="font-weight:600">' + TR.esc(grupos.join(', ')) + '</div>' +
+        '<div class="t3 peq">' + (u ? 'Última: ' + TR.diaLongo(u.data) + ' · ' + TR.fmt(TR.m.tonelagem(u, estado.exMap) / 1000, 1) + ' t' : 'Ainda não feito') + '</div>' +
+        (p === prox ? '<div class="peq" style="color:var(--acao)">Próximo da rotação</div>' : '') + '</div></div>';
+    });
+    $app.innerHTML = h;
+    $app.querySelectorAll('[data-plano]').forEach(function (el) { el.onclick = function () { iniciar(el.dataset.plano); }; });
+  }
+  function vazio() {
+    $app.innerHTML = '<div class="card"><h2 class="n" style="margin:0 0 6px">Bem-vindo ao novo Treino</h2><p class="t2">Importe o backup do app antigo em <b>Perfil</b>, ou veja o app funcionando com dados de exemplo.</p>' +
+      '<button class="btn-acao btn-full" id="b-demo">Ver com dados de exemplo</button><div style="height:8px"></div><button class="btn-sec btn-full" id="b-imp">Importar backup</button></div>';
+    document.getElementById('b-demo').onclick = function () { TR.demo.carregar().then(recarregar); };
+    document.getElementById('b-imp').onclick = function () { estado.aba = 'perfil'; render(); };
+  }
+  function iniciar(planoId) {
+    var p = estado.planos.find(function (x) { return x.id === planoId; });
+    var r = { id: TR.id(), data: TR.hoje(), academia: (estado.sessoes[0] || {}).academia || '', planoId: p.id, inicio: new Date().toISOString(),
+      itens: p.itens.map(function (it) {
+        var u = TR.m.ultimaVez(estado.sessoes, it.exercicioId);
+        return { exercicioId: it.exercicioId, alvo: it.series + '×' + it.reps, series: Array.apply(null, Array(it.series)).map(function (_, i) {
+          var s = u && (u.series[i] || u.series[u.series.length - 1]);
+          return { carga: s ? s.carga : null, reps: s ? s.reps : it.reps, seg: s ? s.seg : null, feita: false };
+        }) };
+      }) };
+    salvarRascunho(r); render();
+  }
+  function lerRascunho() { try { return JSON.parse(localStorage.getItem(RASCUNHO)); } catch (e) { return null; } }
+  function salvarRascunho(r) { localStorage.setItem(RASCUNHO, JSON.stringify(r)); }
+  function telaSessao(r) {
+    var p = estado.planos.find(function (x) { return x.id === r.planoId; }) || { letra: '?' };
+    var tot = 0, feitas = 0; r.itens.forEach(function (it) { it.series.forEach(function (s) { tot++; if (s.feita) feitas++; }); });
+    var parcial = { itens: r.itens.map(function (it) { return { exercicioId: it.exercicioId, series: it.series.filter(function (s) { return s.feita; }) }; }) };
+    var h = '<div class="painel"><div class="linha"><div><span class="n" style="font-size:26px;font-weight:700;color:var(--acao)">' + TR.esc(p.letra) + '</span> <span class="t2">' + TR.diaLongo(r.data) + (r.academia ? ' · ' + TR.esc(r.academia) : '') + '</span></div>' +
+      '<div class="n">' + feitas + '/' + tot + ' séries · ' + TR.fmt(TR.m.tonelagem(parcial, estado.exMap) / 1000, 1) + ' t</div></div><div class="barra" style="margin-top:8px"><i style="width:' + (tot ? feitas / tot * 100 : 0) + '%"></i></div></div>';
+    r.itens.forEach(function (it, i) {
+      var ex = estado.exMap[it.exercicioId] || {}, iso = ex.tipo === 'tempo';
+      var u = TR.m.ultimaVez(estado.sessoes, it.exercicioId, r.data);
+      h += '<div class="card ex"><div class="t3 peq">' + TR.esc(grupoEx(it.exercicioId)) + ' · ' + TR.esc(it.alvo || '') + '</div><h3>' + TR.esc(nomeEx(it.exercicioId)) + '</h3>' +
+        (u ? '<div class="t2 peq">Última vez · ' + TR.diaLongo(u.data) + ': <span class="n">' + u.series.map(function (s) { return iso ? (s.seg || '–') + 's' : TR.fmt(s.carga) + '×' + s.reps; }).join(' · ') + '</span></div>' : '');
+      it.series.forEach(function (s, j) {
+        h += '<div class="serie"><span class="num">' + (j + 1) + '</span>' +
+          (iso ? '<input inputmode="numeric" data-i="' + i + '" data-j="' + j + '" data-c="seg" value="' + (s.seg != null ? s.seg : '') + '" placeholder="seg" aria-label="Segundos">' + '<span class="t3 peq">segundos</span>'
+               : '<input inputmode="decimal" data-i="' + i + '" data-j="' + j + '" data-c="carga" value="' + (s.carga != null ? TR.fmt(s.carga) : '') + '" placeholder="' + ((ex.fator || 1) > 1 ? 'placas' : 'kg') + '" aria-label="Carga">' +
+                 '<input inputmode="numeric" data-i="' + i + '" data-j="' + j + '" data-c="reps" value="' + (s.reps != null ? s.reps : '') + '" placeholder="reps" aria-label="Repetições">') +
+          '<button class="chk' + (s.feita ? ' on' : '') + '" data-i="' + i + '" data-j="' + j + '" aria-label="Série feita">✓</button></div>';
+      });
+      h += '<div class="linha" style="margin-top:6px"><button class="btn-sec" data-add="' + i + '">+ Série</button><label class="t3 peq" style="margin:0"><input type="checkbox" data-aq="' + i + '" style="width:auto;min-height:0"> 1ª é aquecimento</label></div></div>';
+    });
+    h += '<button class="btn-acao btn-full" id="b-fim">Finalizar treino</button><div style="height:8px"></div><button class="btn-perigo btn-full" id="b-desc">Descartar treino</button>';
+    $app.innerHTML = h;
+    $app.querySelectorAll('.serie input').forEach(function (el) {
+      el.onchange = function () { var s = r.itens[el.dataset.i].series[el.dataset.j]; s[el.dataset.c] = TR.num(el.value); salvarRascunho(r); };
+    });
+    $app.querySelectorAll('.chk').forEach(function (el) {
+      el.onclick = function () { var s = r.itens[el.dataset.i].series[el.dataset.j]; s.feita = !s.feita; salvarRascunho(r); telaSessao(r); };
+    });
+    $app.querySelectorAll('[data-add]').forEach(function (el) {
+      el.onclick = function () { var l = r.itens[el.dataset.add].series, ult = l[l.length - 1] || {}; l.push({ carga: ult.carga, reps: ult.reps, feita: false }); salvarRascunho(r); telaSessao(r); };
+    });
+    $app.querySelectorAll('[data-aq]').forEach(function (el) {
+      var s0 = r.itens[el.dataset.aq].series[0]; el.checked = !!(s0 && s0.aquecimento);
+      el.onchange = function () { if (s0) { s0.aquecimento = el.checked; salvarRascunho(r); } };
+    });
+    document.getElementById('b-desc').onclick = function () { if (confirm('Descartar o treino em andamento?')) { localStorage.removeItem(RASCUNHO); render(); } };
+    document.getElementById('b-fim').onclick = function () { finalizar(r); };
+  }
+  function finalizar(r) {
+    var s = JSON.parse(JSON.stringify(r)); s.fim = new Date().toISOString();
+    s.itens = s.itens.map(function (it) { return { exercicioId: it.exercicioId, series: it.series.filter(function (x) { return x.feita; }) }; }).filter(function (it) { return it.series.length; });
+    if (!s.itens.length) { alert('Marque ao menos uma série como feita.'); return; }
+    var w = TR.saude.treinoDoDia(estado.saude, s.data); if (w) s.watch = { id: w.id, minutos: w.valor, kcal: (w.detalhe || {}).kcal, fcMedia: (w.detalhe || {}).fcMedia };
+    var recs = TR.m.recordes(s, estado.sessoes);
+    var ant = estado.sessoes.find(function (x) { return x.planoId === s.planoId; });
+    TR.db.salvar('sessoes', s).then(function () { localStorage.removeItem(RASCUNHO); return recarregar(); }).then(function () {
+      var ton = TR.m.tonelagem(s, estado.exMap);
+      toast('Treino salvo · ' + TR.fmt(ton / 1000, 1) + ' t' + (ant ? ' (' + TR.fmt((ton / TR.m.tonelagem(ant, estado.exMap) - 1) * 100, 1) + '% vs último ' + s.planoId + ')' : '') +
+        (recs.length ? ' · 🏆 ' + recs.length + ' recorde' + (recs.length > 1 ? 's' : '') : '') + ' · +' + (TR.gam.XP.sessao + recs.length * TR.gam.XP.recorde) + ' XP');
+    });
+  }
+
+  // ---------- Histórico ----------
+  function telaHistorico() {
+    if (!estado.sessoes.length) { $app.innerHTML = '<p class="t2">Nenhuma sessão ainda.</p>'; return; }
+    var h = '<div class="sobre">' + estado.sessoes.length + ' sessões</div><div class="card">';
+    estado.sessoes.slice(0, 60).forEach(function (s) {
+      var p = estado.planos.find(function (x) { return x.id === s.planoId; });
+      var w = s.watch || TR.saude.treinoDoDia(estado.saude, s.data);
+      h += '<div class="lista-item"><div><div><b class="n" style="color:var(--acao)">' + TR.esc(p ? p.letra : (s.planoNome || '–')) + '</b> ' + TR.diaLongo(s.data) + '</div>' +
+        '<div class="t3 peq">' + TR.m.seriesFeitas(s) + ' séries · ' + TR.fmt(TR.m.tonelagem(s, estado.exMap) / 1000, 1) + ' t' + (w ? ' · ⌚ ' + ((w.detalhe || w).kcal || '–') + ' kcal' : '') + '</div></div>' +
+        '<button class="btn-perigo" data-del="' + s.id + '" aria-label="Apagar sessão">Apagar</button></div>';
+    });
+    $app.innerHTML = h + '</div>';
+    $app.querySelectorAll('[data-del]').forEach(function (el) {
+      el.onclick = function () { var s = estado.sessoes.find(function (x) { return x.id === el.dataset.del; }); apagarComDesfazer('sessoes', s, 'treino de ' + TR.dia(s.data)); };
+    });
+  }
+
+  // ---------- Evolução ----------
+  function telaEvolucao() {
+    var dias = estado.periodo, per = TR.m.periodo(estado.sessoes, dias, estado.exMap);
+    var h = '<div class="semana" style="margin-bottom:8px">' + [30, 90, 365].map(function (d) { return '<span data-per="' + d + '" style="cursor:pointer;padding:10px 0;' + (d === dias ? 'background:var(--acao);color:#1b0f05' : '') + '">' + (d === 365 ? '12m' : d + 'd') + '</span>'; }).join('') + '</div>';
+    h += '<div class="t3 peq">' + TR.dia(per.ini) + ' a ' + TR.dia(per.fim) + ' · comparado aos ' + dias + ' dias anteriores</div>';
+    h += '<div class="card" style="margin-top:8px"><div class="t2 peq">Tonelagem no período</div><div class="linha"><span class="n" style="font-size:40px;font-weight:600">' + TR.fmt(per.ton / 1000, 1) + ' t</span>' + TR.delta(per.ton, per.base.ton, { pct: true }) + '</div>' +
+      TR.grafico(TR.m.serieSemanal(estado.sessoes, Math.max(4, Math.round(dias / 7)), estado.exMap)) + '</div>';
+    h += '<div class="grade2"><div class="kpi"><div class="r">Sessões</div><div class="v">' + per.sessoes + '</div>' + TR.delta(per.sessoes, per.base.sessoes, { casas: 0 }) + '</div>' +
+      '<div class="kpi"><div class="r">Por semana</div><div class="v">' + TR.fmt(per.porSemana, 1) + '</div>' + TR.delta(per.porSemana, per.base.porSemana) + '</div></div>';
+    h += '<div class="sobre">Exercícios-índice · melhor e1RM</div><div class="card">';
+    var ind = estado.exs.filter(function (e) { return e.indice; });
+    if (!ind.length) ind = estado.exs.slice(0, 4);
+    var peso = (estado.medidas.find(function (m) { return m.peso; }) || {}).peso;
+    ind.forEach(function (e) {
+      var at = TR.m.melhorE1rm(estado.sessoes, e.id, per.ini, per.fim), an = TR.m.melhorE1rm(estado.sessoes, e.id, TR.somaDias(per.ini, -dias), TR.somaDias(per.ini, -1));
+      h += '<div class="lista-item"><div><div>' + TR.esc(e.nome) + '</div>' + (peso && at ? '<div class="t3 peq">' + TR.fmt(at / peso, 2) + '× o peso corporal</div>' : '') + '</div><div style="text-align:right"><div class="n" style="font-size:20px">' + TR.fmt(at, 1) + ' kg</div>' + TR.delta(at, an, { pct: true }) + '</div></div>';
+    });
+    h += '</div>';
+    // Volume por grupamento no período.
+    var porGrupo = {};
+    estado.sessoes.filter(function (s) { return s.data >= per.ini; }).forEach(function (s) {
+      (s.itens || []).forEach(function (it) { var g = grupoEx(it.exercicioId); porGrupo[g] = (porGrupo[g] || 0) + TR.m.tonelagem({ itens: [it] }, estado.exMap); });
+    });
+    var gs = Object.keys(porGrupo).sort(function (a, b) { return porGrupo[b] - porGrupo[a]; }), mx = porGrupo[gs[0]] || 1;
+    h += '<div class="sobre">Volume por grupamento</div><div class="card">' + gs.map(function (g) {
+      return '<div style="margin:8px 0"><div class="linha peq"><span>' + g + '</span><span class="n">' + TR.fmt(porGrupo[g] / 1000, 1) + ' t</span></div><div class="barra"><i style="width:' + porGrupo[g] / mx * 100 + '%;background:' + (GRUPO_COR[g] || 'var(--acao)') + '"></i></div></div>';
+    }).join('') + '</div>';
+    $app.innerHTML = h;
+    $app.querySelectorAll('[data-per]').forEach(function (el) { el.onclick = function () { estado.periodo = +el.dataset.per; telaEvolucao(); }; });
+  }
+
+  // ---------- Corpo ----------
+  function telaCorpo() {
+    var ms = estado.medidas, ult = ms.find(function (m) { return m.peso; }), ant = ult && ms.find(function (m) { return m.peso && m.data < ult.data; });
+    var h = '<div class="linha"><div class="t3 peq">' + ms.length + ' registros' + (ult ? ' · último em ' + TR.dia(ult.data) : '') + '</div><div style="display:flex;gap:8px"><button class="btn-sec" id="b-laudo">📷 Laudo</button><button class="btn-acao" id="b-nova">Novo</button></div></div>';
+    if (ult) {
+      h += '<div class="t3 peq" style="margin-top:10px">' + (ant ? 'Comparado com ' + TR.dia(ant.data) : '') + '</div><div class="grade" style="margin-top:6px">' +
+        kpi('Peso', ult.peso, ' kg', ant && ant.peso, -1) + kpi('Gordura', ult.gorduraPct, ' %', ant && ant.gorduraPct, -1, ' p.p.') + kpi('Massa magra', ult.massaMagra, ' kg', ant && ant.massaMagra, 1) + '</div>';
+      var bio = ms.find(function (m) { return m.massaMuscular || m.gorduraVisceral || m.tmb; });
+      if (bio) h += '<div class="grade" style="margin-top:8px">' + kpi('Músculo', bio.massaMuscular, ' kg') + kpi('Visceral', bio.gorduraVisceral, '', null, 0, null, 0) + kpi('TMB', bio.tmb, ' kcal', null, 0, null, 0) + '</div><div class="t3 peq" style="margin-top:4px">Bioimpedância de ' + TR.dia(bio.data) + '</div>';
+      var serie = ms.filter(function (m) { return m.peso; }).slice().reverse();
+      h += '<div class="card" style="margin-top:12px"><div class="t2 peq">Peso</div>' + TR.grafico(serie.map(function (m) { return { x: m.data, y: m.peso }; })) +
+        '<div class="t2 peq" style="margin-top:10px">Gordura %</div>' + TR.grafico(serie.map(function (m) { return { x: m.data, y: m.gorduraPct }; }), { cor: 'var(--ouro)' }) + '</div>';
+      var pu = ms.find(function (m) { return m.perimetria && m.perimetria.cintura; }), pa = pu && ms.find(function (m) { return m.perimetria && m.perimetria.cintura && m.data < pu.data; });
+      if (pu) {
+        var DES = { braco: ['Braço', 1], antebraco: ['Antebraço', 1], ombros: ['Ombros', 1], peito: ['Peito', 1], cintura: ['Cintura', -1], abdome: ['Abdome', -1], quadril: ['Quadril', 0], coxa: ['Coxa', 1], panturrilha: ['Panturrilha', 1] };
+        h += '<div class="sobre">Perimetria · ' + TR.dia(pu.data) + (pa ? ' vs ' + TR.dia(pa.data) : '') + '</div><div class="card">' + Object.keys(DES).filter(function (k) { return pu.perimetria[k]; }).map(function (k) {
+          return '<div class="lista-item"><span>' + DES[k][0] + '</span><span><span class="n">' + TR.fmt(pu.perimetria[k], 1) + ' cm</span> ' + (pa ? TR.delta(pu.perimetria[k], pa.perimetria[k], { desejo: DES[k][1] }) : '') + '</span></div>';
+        }).join('') + '<div class="t3 peq">Verde é a direção desejada: braço e ombro subindo, cintura descendo.</div></div>';
+      }
+    }
+    // Apple Saúde
+    var rs = TR.saude.resumo(estado.saude), ks = Object.keys(rs);
+    h += '<div class="sobre">Apple Saúde</div>';
+    if (ks.length) {
+      h += '<div class="grade2">' + ks.map(function (k) { var t = TR.saude.TIPOS[k], r = rs[k]; return '<div class="kpi"><div class="r">' + t.nome + '</div><div class="v">' + TR.fmt(r.ultimo.valor, t.casas) + '<small>' + t.un + '</small></div>' + (r.media7 != null ? TR.delta(r.ultimo.valor, r.media7, { desejo: t.desejo, casas: t.casas, un: t.un }) + ' <span class="t3 peq">vs 7d</span>' : '') + '</div>'; }).join('') + '</div>';
+    } else h += '<div class="aviso">Nenhum dado do iPhone ainda. Configure o Atalho em Perfil → Apple Saúde.</div>';
+    h += '<div class="sobre">Registros</div><div class="card">' + ms.slice(0, 30).map(function (m) {
+      return '<div class="lista-item"><div><div>' + TR.esc(TR.dia(m.data)) + ' <span class="tag">' + ({ saude: 'Saúde', laudo: 'laudo', manual: 'manual', importado: 'importado' }[m.origem] || m.origem) + '</span></div><div class="t3 peq">' +
+        [m.peso && TR.fmt(m.peso, 1) + ' kg', m.gorduraPct && TR.fmt(m.gorduraPct, 1) + '%', m.perimetria && m.perimetria.cintura && '+ fitas'].filter(Boolean).join(' · ') + '</div></div><button class="btn-perigo" data-delm="' + m.id + '">Apagar</button></div>';
+    }).join('') + '</div>';
+    $app.innerHTML = h;
+    document.getElementById('b-nova').onclick = function () { formMedida({}); };
+    document.getElementById('b-laudo').onclick = lerLaudo;
+    $app.querySelectorAll('[data-delm]').forEach(function (el) { el.onclick = function () { apagarComDesfazer('medidas', ms.find(function (m) { return m.id === el.dataset.delm; }), 'registro de medidas'); }; });
+  }
+  function kpi(r, v, un, base, desejo, unDelta, casas) {
+    return '<div class="kpi"><div class="r">' + r + '</div><div class="v">' + TR.fmt(v, casas === undefined ? 1 : casas) + '<small>' + un + '</small></div>' + (base != null ? TR.delta(v, base, { desejo: desejo, un: unDelta || un }) : '') + '</div>';
+  }
+  function lerLaudo() {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
+    inp.onchange = function () {
+      if (!inp.files[0]) return; toast('Lendo o laudo…');
+      TR.ia.lerLaudo(inp.files[0]).then(function (d) { d.origem = 'laudo'; formMedida(d, d.demo ? 'Modo demo: valores de exemplo. Ligue o Worker em Perfil para ler a foto de verdade.' : 'Confira os valores lidos antes de salvar.'); })
+        .catch(function (e) { alert('Não consegui ler o laudo: ' + e.message); });
+    };
+    inp.click();
+  }
+  function formMedida(d, aviso) {
+    var CAMPOS = [['peso', 'Peso (kg)'], ['gorduraPct', 'Gordura (%)'], ['massaMagra', 'Massa magra (kg)'], ['massaMuscular', 'Massa muscular (kg)'], ['aguaPct', 'Água (%)'], ['gorduraVisceral', 'Gordura visceral'], ['tmb', 'TMB (kcal)']];
+    var PER = [['braco', 'Braço'], ['ombros', 'Ombros'], ['peito', 'Peito'], ['cintura', 'Cintura'], ['quadril', 'Quadril'], ['coxa', 'Coxa'], ['panturrilha', 'Panturrilha']];
+    var m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div class="folha"><h2 class="n" style="margin:0">Novo registro</h2>' + (aviso ? '<div class="aviso">' + aviso + '</div>' : '') +
+      '<label>Data</label><input type="date" id="f-data" value="' + TR.hoje() + '"><div class="grade2">' +
+      CAMPOS.map(function (c) { return '<div><label>' + c[1] + '</label><input inputmode="decimal" data-f="' + c[0] + '" value="' + (d[c[0]] != null ? TR.fmt(d[c[0]], 1) : '') + '"></div>'; }).join('') + '</div>' +
+      '<div class="sobre">Fita (cm)</div><div class="grade2">' + PER.map(function (c) { return '<div><label>' + c[1] + '</label><input inputmode="decimal" data-p="' + c[0] + '"></div>'; }).join('') + '</div>' +
+      '<div style="height:14px"></div><button class="btn-acao btn-full" id="f-ok">Salvar</button><div style="height:8px"></div><button class="btn-sec btn-full" id="f-x">Cancelar</button></div>';
+    document.body.appendChild(m);
+    m.querySelector('#f-x').onclick = function () { m.remove(); };
+    m.querySelector('#f-ok').onclick = function () {
+      var o = { id: TR.id(), data: m.querySelector('#f-data').value, origem: d.origem || 'manual', perimetria: {} };
+      m.querySelectorAll('[data-f]').forEach(function (i) { o[i.dataset.f] = TR.num(i.value); });
+      m.querySelectorAll('[data-p]').forEach(function (i) { o.perimetria[i.dataset.p] = TR.num(i.value); });
+      if (o.peso && estado.perfil.alturaCm) o.imc = +(o.peso / Math.pow(estado.perfil.alturaCm / 100, 2)).toFixed(1);
+      TR.db.salvar('medidas', o).then(function () { m.remove(); return recarregar(); }).then(function () { toast('Medidas salvas · +' + (o.origem === 'laudo' ? TR.gam.XP.laudo : TR.gam.XP.medida) + ' XP'); });
+    };
+  }
+
+  // ---------- Perfil ----------
+  function telaPerfil() {
+    var g = estado.gam, nv = g.nivel, p = estado.perfil;
+    var h = '<div class="card"><div class="linha"><div><div class="t3 peq">Nível ' + nv.n + '</div><div class="n" style="font-size:28px;font-weight:700">' + nv.nome + '</div></div><div class="n ouro" style="font-size:22px">' + TR.fmt(nv.xp, 0) + ' XP</div></div>' +
+      '<div class="barra" style="margin-top:10px"><i style="width:' + nv.pct * 100 + '%;background:var(--ouro)"></i></div><div class="t3 peq" style="margin-top:4px">' + (nv.prox ? 'Faltam ' + TR.fmt(nv.prox - nv.xp, 0) + ' XP para o próximo nível' : 'Nível máximo') + ' · sequência: ' + (p.sequencia || 0) + ' semana(s)</div></div>';
+    h += '<div class="sobre">Conquistas</div><div class="card">' + TR.gam.CONQ.map(function (c) { var ok = p.conquistas.indexOf(c.id) >= 0; return '<div class="conq' + (ok ? '' : ' off') + '"><div class="ic">' + c.ic + '</div><div><div>' + c.nome + '</div><div class="t3 peq">' + c.desc + '</div></div></div>'; }).join('') + '</div>';
+    h += '<div class="sobre">Ajustes</div><div class="card"><label>Meta de treinos por semana</label><input inputmode="numeric" id="p-meta" value="' + (p.metaSemanal || 3) + '">' +
+      '<label>Altura (cm)</label><input inputmode="numeric" id="p-alt" value="' + (p.alturaCm || '') + '">' +
+      '<label>URL do Worker (servidor do app)</label><input id="p-url" placeholder="https://treino.<conta>.workers.dev" value="' + TR.esc(p.workerUrl || '') + '"><div style="height:10px"></div><button class="btn-sec btn-full" id="p-salvar">Salvar ajustes</button></div>';
+    h += '<div class="sobre">Apple Saúde</div><div class="card"><p class="t2 peq" style="margin-top:0">Um Atalho no iPhone lê o Saúde (Watch, balança) todo dia e envia ao Worker. Passo a passo em <b>docs/INTEGRACOES.md</b>.' +
+      (p.ultimaSaude ? ' Última busca: ' + TR.dia(p.ultimaSaude) + '.' : '') + '</p><button class="btn-acao btn-full" id="p-sync">Buscar dados do Saúde agora</button></div>';
+    h += '<div class="sobre">Backup</div><div class="card"><button class="btn-sec btn-full" id="p-imp">Importar backup (app antigo ou novo)</button><div style="height:8px"></div><button class="btn-sec btn-full" id="p-exp">Exportar backup .json</button>' +
+      (estado.sessoes.some(function (s) { return s.demo; }) ? '<div style="height:8px"></div><button class="btn-perigo btn-full" id="p-demo">Apagar dados de exemplo</button>' : '') + '</div>';
+    $app.innerHTML = h;
+    document.getElementById('p-salvar').onclick = function () {
+      p.metaSemanal = TR.num(document.getElementById('p-meta').value) || 3; p.alturaCm = TR.num(document.getElementById('p-alt').value); p.workerUrl = document.getElementById('p-url').value.trim();
+      TR.db.salvarPerfil(p).then(recarregar).then(function () { toast('Ajustes salvos.'); });
+    };
+    document.getElementById('p-sync').onclick = function () {
+      TR.saude.sincronizar().then(function (r) { toast(r.demo ? 'Sem Worker configurado: preencha a URL acima.' : r.novos + ' registros recebidos do Saúde.'); return recarregar(); })
+        .catch(function (e) { toast('Falhou: ' + e.message); });
+    };
+    document.getElementById('p-exp').onclick = function () {
+      TR.db.exportar().then(function (o) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = 'treino-backup-' + TR.hoje() + '.json'; a.click(); });
+    };
+    document.getElementById('p-imp').onclick = function () {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
+      inp.onchange = function () {
+        var f = inp.files[0]; if (!f) return;
+        f.text().then(function (t) { return TR.db.importar(JSON.parse(t.replace(/\bNaN\b/g, 'null').replace(/-?\bInfinity\b/g, 'null'))); }).then(function (r) { toast('Importado: ' + r.sessoes + ' sessões, ' + r.medidas + ' medidas' + (r.planos ? ', ' + r.planos + ' treinos do plano' : '') + '.'); return recarregar(); })
+          .catch(function (e) { alert('Não consegui importar: ' + e.message); });
+      };
+      inp.click();
+    };
+    var bd = document.getElementById('p-demo'); if (bd) bd.onclick = function () { if (confirm('Apagar todos os dados de exemplo?')) TR.demo.apagar().then(recarregar); };
+  }
+
+  // ---------- Navegação ----------
+  var TITULOS = { treino: 'Registrar treino', historico: 'Histórico', evolucao: 'Evolução', corpo: 'Corpo', perfil: 'Perfil' };
+  function render() {
+    document.querySelectorAll('#abas button').forEach(function (b) { b.classList.toggle('ativa', b.dataset.aba === estado.aba); });
+    document.getElementById('titulo').textContent = TITULOS[estado.aba];
+    ({ treino: telaTreino, historico: telaHistorico, evolucao: telaEvolucao, corpo: telaCorpo, perfil: telaPerfil })[estado.aba]();
+    $app.scrollTop = 0;
+  }
+  document.querySelectorAll('#abas button').forEach(function (b) { b.onclick = function () { estado.aba = b.dataset.aba; render(); }; });
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js');
+  recarregar();
+})(window.TR);
