@@ -193,9 +193,10 @@
       var serie = ms.filter(function (m) { return m.peso; }).slice().reverse();
       h += '<div class="card" style="margin-top:12px"><div class="t2 peq">Peso</div>' + TR.grafico(serie.map(function (m) { return { x: m.data, y: m.peso }; })) +
         '<div class="t2 peq" style="margin-top:10px">Gordura %</div>' + TR.grafico(serie.map(function (m) { return { x: m.data, y: m.gorduraPct }; }), { cor: 'var(--ouro)' }) + '</div>';
-      var pu = ms.find(function (m) { return m.perimetria && m.perimetria.cintura; }), pa = pu && ms.find(function (m) { return m.perimetria && m.perimetria.cintura && m.data < pu.data; });
+      var DES = { braco: ['Braço', 1], antebraco: ['Antebraço', 1], ombros: ['Ombros', 1], peito: ['Peito', 1], cintura: ['Cintura', -1], abdome: ['Abdome', -1], quadril: ['Quadril', 0], gluteo: ['Glúteo', 1], coxa: ['Coxa', 1], panturrilha: ['Panturrilha', 1] };
+      var temFita = function (m) { return m.perimetria && Object.keys(DES).some(function (k) { return m.perimetria[k]; }); };
+      var pu = ms.find(temFita), pa = pu && ms.find(function (m) { return temFita(m) && m.data < pu.data; });
       if (pu) {
-        var DES = { braco: ['Braço', 1], antebraco: ['Antebraço', 1], ombros: ['Ombros', 1], peito: ['Peito', 1], cintura: ['Cintura', -1], abdome: ['Abdome', -1], quadril: ['Quadril', 0], coxa: ['Coxa', 1], panturrilha: ['Panturrilha', 1] };
         h += '<div class="sobre">Perimetria · ' + TR.dia(pu.data) + (pa ? ' vs ' + TR.dia(pa.data) : '') + '</div><div class="card">' + Object.keys(DES).filter(function (k) { return pu.perimetria[k]; }).map(function (k) {
           return '<div class="lista-item"><span>' + DES[k][0] + '</span><span><span class="n">' + TR.fmt(pu.perimetria[k], 1) + ' cm</span> ' + (pa ? TR.delta(pu.perimetria[k], pa.perimetria[k], { desejo: DES[k][1] }) : '') + '</span></div>';
         }).join('') + '<div class="t3 peq">Verde é a direção desejada: braço e ombro subindo, cintura descendo.</div></div>';
@@ -209,7 +210,7 @@
     } else h += '<div class="aviso">Nenhum dado do iPhone ainda. Configure o Atalho em Perfil → Apple Saúde.</div>';
     h += '<div class="sobre">Registros</div><div class="card">' + ms.slice(0, 30).map(function (m) {
       return '<div class="lista-item"><div><div>' + TR.esc(TR.dia(m.data)) + ' <span class="tag">' + ({ saude: 'Saúde', laudo: 'laudo', manual: 'manual', importado: 'importado' }[m.origem] || m.origem) + '</span></div><div class="t3 peq">' +
-        [m.peso && TR.fmt(m.peso, 1) + ' kg', m.gorduraPct && TR.fmt(m.gorduraPct, 1) + '%', m.perimetria && m.perimetria.cintura && '+ fitas'].filter(Boolean).join(' · ') + '</div></div><button class="btn-perigo" data-delm="' + m.id + '">Apagar</button></div>';
+        [m.peso && TR.fmt(m.peso, 1) + ' kg', m.gorduraPct && TR.fmt(m.gorduraPct, 1) + '%', m.perimetria && Object.keys(m.perimetria).some(function (k) { return m.perimetria[k]; }) && '+ fitas'].filter(Boolean).join(' · ') + '</div></div><button class="btn-perigo" data-delm="' + m.id + '">Apagar</button></div>';
     }).join('') + '</div>';
     $app.innerHTML = h;
     document.getElementById('b-nova').onclick = function () { formMedida({}); };
@@ -230,7 +231,7 @@
   }
   function formMedida(d, aviso) {
     var CAMPOS = [['peso', 'Peso (kg)'], ['gorduraPct', 'Gordura (%)'], ['massaMagra', 'Massa magra (kg)'], ['massaMuscular', 'Massa muscular (kg)'], ['aguaPct', 'Água (%)'], ['gorduraVisceral', 'Gordura visceral'], ['tmb', 'TMB (kcal)']];
-    var PER = [['braco', 'Braço'], ['ombros', 'Ombros'], ['peito', 'Peito'], ['cintura', 'Cintura'], ['quadril', 'Quadril'], ['coxa', 'Coxa'], ['panturrilha', 'Panturrilha']];
+    var PER = [['braco', 'Braço'], ['ombros', 'Ombros'], ['peito', 'Peito'], ['cintura', 'Cintura'], ['quadril', 'Quadril'], ['gluteo', 'Glúteo'], ['coxa', 'Coxa'], ['panturrilha', 'Panturrilha']];
     var m = document.createElement('div'); m.className = 'modal';
     m.innerHTML = '<div class="folha"><h2 class="n" style="margin:0">Novo registro</h2>' + (aviso ? '<div class="aviso">' + aviso + '</div>' : '') +
       '<label>Data</label><input type="date" id="f-data" value="' + TR.hoje() + '"><div class="grade2">' +

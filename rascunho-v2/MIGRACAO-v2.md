@@ -9,7 +9,7 @@ App antigo: "Diário de Treino", um `index.html` único (≈2.250 linhas) em
 ```
 sessions: [{ id, data, academia, treinoNome: "Treino B: Coxa, Glúteo, Panturrilha",
              exercicios: [{ nome, sets: [{ carga, reps, warm }] }] }]
-measures: [{ data, peso, gordura, magra, fitas: { "Braço": 37.9, "Cintura": 85.3, … } }]
+measures: [{ id, data, peso, gordura, fitas: { "Bíceps D": 35, "Bíceps E": 36, "Pant. D": 33, … } }]   (sem massa magra)
 plan:     { treinos: [{ nome: "Treino A: …", exercicios: [{ nome, esquema: "4x6", tecnica: "GVT" }] }] }
 patches, uso   (não migrados: correções internas e registro de uso do app antigo)
 ```
@@ -29,7 +29,7 @@ Alguns backups antigos têm `NaN`/`Infinity` (gerados por script); o importador 
 
 Importar duas vezes não duplica (ids estáveis a partir do id antigo ou da data).
 **Teste feito:** backup sintético no formato acima → tonelagem e e1RM idênticos às fórmulas do app antigo.
-Falta testar com o backup real do iPhone (Backup → exportar `.json` no app antigo → Perfil → Importar no novo).
+**Teste com o backup real (02/12/2026):** 266 sessões, 78 medidas e 3 treinos do plano; séries e tonelagem batem com o app antigo. Correções no CHANGELOG.
 
 ## Falhas do app antigo já resolvidas na base nova
 | Falha | Como ficou |

@@ -1,5 +1,19 @@
 # Changelog
 
+## 02/12/2026 · importação do backup real no rascunho-v2
+Testado com o backup real do iPhone (`backup-treino-2026-12-02.json`: 266 sessões, 78 medidas, plano PPL).
+O backup não foi para o repositório (é público).
+- Corrigido: reimportar trocava "Tríceps corda" (kg) por "Tríceps corda [barras]" (placas) e multiplicava a
+  carga por 5. Agora cada exercício guarda a chave do nome original. Os de placas aparecem como "… (placas)".
+- Corrigido: sessões de mesociclos antigos ("Treino A: Peitoral…") viravam o "A" do plano atual ("Treino A: Perna").
+  Só ligam ao plano quando o nome bate; as outras mostram o nome original no Histórico.
+- Corrigido: fita por lado ("Bíceps D/E", "Coxa D/E", "Pant. D/E") virava chave errada e a Perimetria não aparecia
+  (a tela procurava "cintura"). Agora guarda cada lado e a média; tela Corpo mostra qualquer medida de fita, com Glúteo.
+- Massa magra calculada por peso × (1 − gordura%) quando o backup não traz.
+- Técnica por exercício e observação da sessão passam a ser importadas.
+- Conferência: 6.243 séries válidas e 2.835,6 t no total, iguais às fórmulas do app antigo; importar duas vezes não duplica.
+
+
 ## 02/12/2026 — hospedagem
 - App movido de `index.html` (raiz) para `app/index.html`, sem alteração de conteúdo.
 - Publicação no GitHub Pages por GitHub Actions (só a pasta `app/`); endereço e dados do iPhone mantidos.

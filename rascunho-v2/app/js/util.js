@@ -53,7 +53,8 @@ window.TR = window.TR || {};
   // Chaves da fita do app antigo ("Braço", "Cintura"…) → chaves internas.
   TR.chaveFita = function (k) {
     var p = TR.plano(k);
-    var mapa = { braco: /bra[cç]o/, ombros: /ombro/, peito: /peit|torax/, cintura: /cintura/, abdome: /abdom/, quadril: /quadril/, coxa: /coxa/, panturrilha: /panturr/, antebraco: /antebr/ };
+    // "Bíceps" conta como braço; "Pant." é panturrilha (abreviação usada no app antigo).
+    var mapa = { braco: /bra[cç]o|biceps/, ombros: /ombro/, peito: /peit|torax/, cintura: /cintura/, abdome: /abdom/, quadril: /quadril/, gluteo: /gluteo/, coxa: /coxa/, panturrilha: /panturr|^pant\b/, antebraco: /antebr/ };
     for (var c in mapa) if (mapa[c].test(p)) return p.indexOf('antebr') >= 0 ? 'antebraco' : c;
     return p.replace(/[^a-z0-9]+/g, '-');
   };

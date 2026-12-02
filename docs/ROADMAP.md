@@ -10,3 +10,4 @@
 - Publicar o Worker e ligar o Apple Saúde (Atalho diário).
 - Leitura de laudo de bioimpedância por foto.
 - Peças do `rascunho-v2/` que fizerem sentido.
+  - [x] Importação do backup real testada e corrigida no rascunho-v2 (02/12/2026).

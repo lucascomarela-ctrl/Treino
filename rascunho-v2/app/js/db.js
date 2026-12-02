@@ -70,7 +70,9 @@
       var plano = j.plan || j.plano || j.plano_vigente || null;
       if (!Array.isArray(brutas)) throw new Error('arquivo sem a lista de sessões');
       return TR.db.todos('exercicios').then(function (exs) {
-        var porChave = {}; exs.forEach(function (e) { porChave[TR.chaveEx(e.nome)] = e; });
+        // Chave pelo nome original, com a etiqueta: "Tríceps corda" (kg) e "Tríceps corda [barras]" (placas)
+        // são exercícios diferentes. Sem isso, reimportar trocava um pelo outro e multiplicava a carga por 5.
+        var porChave = {}; exs.forEach(function (e) { porChave[e.chave || TR.chaveEx(e.nome)] = e; });
         var novosEx = [];
         function exId(nome) {
           var k = TR.chaveEx(nome);
@@ -78,13 +80,18 @@
           var e = porChave[k];
           if (!e) {
             var limpo = String(nome).replace(/\s*\[(barras|seg)\]\s*/gi, ' ').trim();
-            e = { id: 'ex-' + k.replace(/[^a-z0-9]+/g, '-'), nome: limpo, grupamento: TR.grupoDe(nome), tipo: TR.tipoDe(nome), fator: /\[barras\]/i.test(nome) ? 5 : 1,
+            var placas = /\[barras\]/i.test(nome);
+            e = { id: 'ex-' + k.replace(/[^a-z0-9]+/g, '-'), chave: k, nome: placas ? limpo + ' (placas)' : limpo, grupamento: TR.grupoDe(nome), tipo: TR.tipoDe(nome), fator: placas ? 5 : 1,
               indice: /^(supino reto( com)? barra|remada curvada( com)? barra|desenvolvimento militar|stiff)/i.test(limpo) };
             porChave[k] = e; novosEx.push(e);
           }
           return e.id;
         }
         function letra(nome) { var m = /treino\s+([a-z])\b/i.exec(nome || ''); return m ? m[1].toUpperCase() : null; }
+        // A sessão só fica ligada a um treino do plano atual quando o nome bate. Mesociclos antigos
+        // ("Treino A: Peitoral…") não viram o "A" de hoje ("Treino A: Perna"); ficam com o nome original.
+        var letraDoPlano = {};
+        if (plano && Array.isArray(plano.treinos)) plano.treinos.forEach(function (t) { var l = letra(t.nome); if (l) letraDoPlano[TR.chaveEx(t.nome)] = l; });
         var planos = [];
         if (plano && Array.isArray(plano.treinos)) {
           planos = plano.treinos.map(function (t) {
@@ -99,10 +106,10 @@
         var sessoes = brutas.filter(function (s) { return s && s.data; }).map(function (s) {
           return {
             id: 'ant-' + (s.id || s.data + '-' + (s.treinoNome || '')), data: String(s.data).slice(0, 10), academia: s.academia || '',
-            planoId: letra(s.treinoNome), planoNome: s.treinoNome || '', importado: true,
+            planoId: letraDoPlano[TR.chaveEx(s.treinoNome)] || null, planoNome: s.treinoNome || '', obs: s.obs || '', importado: true,
             itens: (s.exercicios || []).map(function (x) {
               var tempo = TR.tipoDe(x.nome) === 'tempo';
-              return { exercicioId: exId(x.nome), series: (x.sets || []).map(function (sr) {
+              return { exercicioId: exId(x.nome), tecnica: x.tecnica || '', series: (x.sets || []).map(function (sr) {
                 var reps = TR.num(sr.reps);
                 return { carga: TR.num(sr.carga), reps: tempo ? null : reps, seg: tempo ? reps : null, aquecimento: !!sr.warm, feita: true };
               }).filter(function (sr) { return sr.carga != null || sr.reps != null || sr.seg != null; }) };
@@ -111,9 +118,22 @@
         });
         var medidas = medBrutas.filter(function (m) { return m && m.data; }).map(function (m) {
           var per = {};
-          Object.keys(m.fitas || {}).forEach(function (k) { var v = TR.num(m.fitas[k]); if (v != null) per[TR.chaveFita(k)] = v; });
+          // Fita do app antigo vem por lado ("Bíceps D", "Bíceps E", "Pant. D"…). Guarda cada lado
+          // (bracoD, bracoE) e, na chave base (braco), a média dos dois, que é o que a tela Corpo compara.
+          var lados = {};
+          Object.keys(m.fitas || {}).forEach(function (k) {
+            var v = TR.num(m.fitas[k]); if (v == null) return;
+            var lado = /\s([de])\.?$/i.exec(TR.plano(k).trim()), base = TR.chaveFita(lado ? String(k).trim().slice(0, -lado[0].length) : k);
+            if (!lado) { per[base] = v; return; }
+            per[base + lado[1].toUpperCase()] = v;
+            (lados[base] = lados[base] || []).push(v);
+          });
+          Object.keys(lados).forEach(function (b) { if (per[b] == null) per[b] = Math.round(lados[b].reduce(function (a, x) { return a + x; }, 0) / lados[b].length * 10) / 10; });
+          // O app antigo não guarda massa magra: quando falta, sai de peso × (1 − gordura%).
+          var peso = TR.num(m.peso), gord = TR.num(m.gordura), magra = TR.num(m.magra != null ? m.magra : m.massaMagra);
+          if (magra == null && peso != null && gord != null) magra = Math.round(peso * (1 - gord / 100) * 10) / 10;
           return { id: 'ant-med-' + String(m.data).slice(0, 10), data: String(m.data).slice(0, 10), origem: 'importado',
-            peso: TR.num(m.peso), gorduraPct: TR.num(m.gordura), massaMagra: TR.num(m.magra != null ? m.magra : m.massaMagra), perimetria: per };
+            peso: peso, gorduraPct: gord, massaMagra: magra, perimetria: per };
         });
         return Promise.all([TR.db.salvarVarios('exercicios', novosEx), TR.db.salvarVarios('planos', planos), TR.db.salvarVarios('sessoes', sessoes), TR.db.salvarVarios('medidas', medidas)])
           .then(function () { return { sessoes: sessoes.length, medidas: medidas.length, exercicios: novosEx.length, planos: planos.length }; });
