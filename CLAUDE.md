@@ -34,9 +34,9 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
 - **Nunca PowerShell nem Python.** Usar Git Bash (Perl incluso), o navegador, ou GitHub Actions.
 - Para testar o app: abrir `app/index.html` no navegador do painel do Claude.
 
-## v0.1 publicada para teste (02/12/2026)
-- `rascunho-v2/app/` está publicado como cópia em `v2/` na `main` (Pages ainda sai da branch `main`, raiz),
-  no endereço `https://lucascomarela-ctrl.github.io/Treino/v2/`. O app atual na raiz não foi alterado.
-- Ao mudar `rascunho-v2/app/`, copiar para `v2/` na `main` e subir a `VERSAO` do `sw.js`.
-- Quando `infra/hospedagem` entrar na `main` (publicação por Actions a partir de `app/`), mover `v2/` para `app/v2/`.
+## Decisão de 03/12/2026
+- O Lucas quer **exatamente o app antigo** (`app/index.html`) na arquitetura de hospedagem nova (Pages por
+  GitHub Actions a partir de `app/`, Worker pronto). A v2 fica em `app/v2/` só para consulta, sem prioridade.
+- Única mudança pedida no app antigo até aqui: arrastar a série para a direita apaga, com "Desfazer" (03/12/2026).
+- Ao mudar `rascunho-v2/app/`, copiar para `app/v2/` e subir a `VERSAO` do `sw.js`.
 - O Lucas trabalha 100% na nuvem: a pasta local Documentos\Treino não é mais a fonte. Nunca subir backup `.json` (repo público).

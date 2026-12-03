@@ -1,5 +1,10 @@
 # Changelog
 
+## 03/12/2026 · app antigo: arrastar a série para apagar
+- `app/index.html` (app antigo) ganhou só isto: arrastar a série para a direita apaga, com "Desfazer" por 5 s.
+  Arrasto curto volta ao lugar; toque no ✓ e nos campos continua igual. Nada mais mudou no app.
+- A v2 de teste passa a ser publicada junto, em `app/v2/` (endereço `/Treino/v2/`).
+
 ## 03/12/2026 · viewport do iPhone igual ao app antigo (v0.1.8)
 - Portada do app antigo a arquitetura de viewport (página fixa, #shell com a altura do visualViewport, só o #app
   rola, zoom desligado): tira o "repique" ao tocar num campo e a faixa preta embaixo da barra de abas.

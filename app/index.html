@@ -96,6 +96,13 @@ button{font-family:inherit;background:var(--card2);border:1px solid var(--line);
   color:var(--tx);border-radius:999px;padding:9px 18px;font-size:14px;z-index:70;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;
   box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .flash.on{opacity:1}
+.flash.acao{pointer-events:auto;display:flex;align-items:center;gap:10px}
+.flash button{background:none;border:0;color:var(--acc-tx);font-weight:700;font-size:14px;padding:4px 2px;min-height:32px}
+/* arrastar a série para a direita apaga */
+.setrow[data-si]{touch-action:pan-y;position:relative;transition:transform .15s ease;border-radius:12px}
+.setrow.arrasto{transition:none}
+.setrow.apagar{background:var(--red-soft)}
+.setrow.apagar::before{content:"Apagar";position:absolute;left:-66px;top:50%;transform:translateY(-50%);color:var(--red);font-weight:700;font-size:13px}
 table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
 th{color:var(--faint);font-weight:600;text-align:left;padding:0 4px 6px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 td{padding:8px 4px;border-bottom:1px solid var(--line)}
@@ -1137,7 +1144,7 @@ function cardFoco(n,ei){
       if(Math.abs(dc)>=0.05){uC=(dc>0?"+":"−")+fmt1(Math.abs(dc));cC=dc>0?"up":"down"}
       if(dr){uR=(dr>0?"+":"−")+Math.abs(dr);cR=dr>0?"up":"down"}
     }
-    return `<div class="setrow${x.ok?" ok":""}${x.warm?" warm":""}">
+    return `<div class="setrow${x.ok?" ok":""}${x.warm?" warm":""}" data-si="${ei}-${si}">
       <button class="sn" aria-label="Opções da série ${x.warm?"de aquecimento":nr}" onclick="menuSerie(${ei},${si})">${x.warm?"AQ":nr}</button>
       <label class="cell"><input inputmode="decimal" aria-label="Carga" value="${esc(x.carga)}" oninput="UI.novo.exercicios[${ei}].sets[${si}].carga=this.value;agendarRascunho()"><span class="un ${cC}">${uC}</span></label>
       <label class="cell"><input inputmode="numeric" aria-label="${tempo?"Segundos":"Repetições"}" value="${esc(x.reps)}" oninput="UI.novo.exercicios[${ei}].sets[${si}].reps=this.value;agendarRascunho()"><span class="un ${cR}">${uR}</span></label>
@@ -1172,6 +1179,48 @@ window.toggleCab=()=>{UI.cabAberto=!UI.cabAberto;render();if(UI.cabAberto){const
 window.focarEx=ei=>{UI.novo.foco=ei;render();rolarParaFoco()};
 window.reabrirEx=ei=>{const ex=UI.novo.exercicios[ei];if(!ex)return;ex.done=false;UI.novo.foco=ei;render();rolarParaFoco()};
 window.toggleSerie=(ei,si)=>{const x=UI.novo.exercicios[ei].sets[si];x.ok=!x.ok;render()};
+/* ===== arrastar a série para a direita apaga (com "Desfazer") =====
+   Pedido do Lucas em 03/12/2026. Só a linha da série reage; arrasto curto
+   volta ao lugar e toque normal no ✓ e nos campos continua igual.        */
+(function(){
+  let row=null,x0=0,y0=0,dx=0,pid=null,horiz=false,arrastou=false;
+  const LIM=90;
+  function desfazerFlash(msg,fn){
+    const f=$("#flash");f.innerHTML=`<span>${esc(msg)}</span> <button type="button">Desfazer</button>`;
+    f.classList.add("on","acao");clearTimeout(flashT);
+    f.querySelector("button").onclick=()=>{f.classList.remove("on","acao");fn()};
+    flashT=setTimeout(()=>f.classList.remove("on","acao"),5000);
+  }
+  document.addEventListener("pointerdown",e=>{
+    const r=e.target.closest&&e.target.closest(".setrow[data-si]");
+    if(!r||(e.pointerType==="mouse"&&e.button))return;
+    row=r;x0=e.clientX;y0=e.clientY;dx=0;pid=e.pointerId;horiz=false;arrastou=false;
+  },true);
+  document.addEventListener("pointermove",e=>{
+    if(!row||e.pointerId!==pid)return;
+    dx=e.clientX-x0;const dy=e.clientY-y0;
+    if(!horiz&&dx>12&&Math.abs(dx)>Math.abs(dy)*1.5){
+      horiz=true;row.classList.add("arrasto");
+      const a=document.activeElement;if(a&&a.blur&&row.contains(a))a.blur();
+    }
+    if(horiz){const d=Math.max(0,dx);row.style.transform=`translateX(${d}px)`;row.classList.toggle("apagar",d>LIM)}
+  },true);
+  function soltar(){
+    if(!row)return;const r=row;row=null;arrastou=horiz;
+    r.classList.remove("arrasto");
+    if(horiz&&dx>LIM){
+      const [ei,si]=r.dataset.si.split("-").map(Number);
+      const ex=UI.novo&&UI.novo.exercicios[ei];if(!ex||!ex.sets[si])return;
+      const tirada=ex.sets.splice(si,1)[0];render();agendarRascunho();
+      desfazerFlash("Série apagada",()=>{ex.sets.splice(si,0,tirada);render();agendarRascunho()});
+    }else{r.style.transform="";r.classList.remove("apagar")}
+    horiz=false;
+  }
+  document.addEventListener("pointerup",soltar,true);
+  document.addEventListener("pointercancel",soltar,true);
+  /* depois de um arrasto, o dedo solto não vira toque no ✓ */
+  document.addEventListener("click",e=>{if(arrastou&&e.target.closest&&e.target.closest(".setrow")){e.stopPropagation();e.preventDefault()}arrastou=false},true);
+})();
 window.renomearEx=ei=>{
   const ex=UI.novo.exercicios[ei];if(!ex)return;
   ex.editNome=true;UI.novo.foco=ei;render();
