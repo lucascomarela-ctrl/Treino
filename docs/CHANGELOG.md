@@ -1,0 +1,64 @@
+# Changelog
+
+## 03/12/2026 · app antigo: arrastar a série para apagar
+- `app/index.html` (app antigo) ganhou só isto: arrastar a série para a direita apaga, com "Desfazer" por 5 s.
+  Arrasto curto volta ao lugar; toque no ✓ e nos campos continua igual. Nada mais mudou no app.
+- A v2 de teste passa a ser publicada junto, em `app/v2/` (endereço `/Treino/v2/`).
+
+## 03/12/2026 · viewport do iPhone igual ao app antigo (v0.1.8)
+- Portada do app antigo a arquitetura de viewport (página fixa, #shell com a altura do visualViewport, só o #app
+  rola, zoom desligado): tira o "repique" ao tocar num campo e a faixa preta embaixo da barra de abas.
+
+## 03/12/2026 · dados de exemplo não se misturam (v0.1.7)
+- O app da Tela de Início do iPhone ficou com os dados de exemplo e um treino em andamento feito com eles,
+  e a "última vez" vinha do exemplo. Agora importar um backup apaga os dados de exemplo e descarta esse
+  treino em andamento; um rascunho com exercício que não existe mais também é descartado.
+
+## 03/12/2026 · editar série marcada e nome do exercício (v0.1.6)
+- Série já marcada (✓) pode ser editada: carga e reps salvam a cada dígito e a variação e o total do topo
+  se recalculam na hora.
+- Tocar no nome do exercício (✎) abre a edição: renomear em todo o histórico (as sessões continuam ligadas,
+  o id não muda), trocar por um exercício que já existe (a comparação passa a usar o histórico dele) ou
+  usar como exercício novo só neste treino.
+
+## 03/12/2026 · arrastar para apagar série (v0.1.5)
+- Arrastar uma série para a direita apaga (a linha fica vermelha com "Apagar" a partir de ~90 px).
+  Arrasto curto volta ao lugar. Aparece "Desfazer" por 6 s. Toque no ✓ e nos campos continua igual.
+
+## 03/12/2026 · concluir série e variação (v0.1.4)
+- De volta do app antigo: ao marcar uma série, aparece a diferença para a mesma série da última vez
+  (carga primeiro; se a carga é igual, reps), por exemplo "▲ +5 kg vs 25×12".
+- De volta: botão "Concluir exercício" com séries efetivas, carga máxima, volume e melhor e1RM contra a última vez,
+  tabela série a série e aviso de recorde. Ao concluir, o cartão recolhe com o resumo (e "Editar" para reabrir).
+- Aquecimento aparece como "AQ" e fica fora da numeração e da comparação.
+
+## 03/12/2026 · resumo da importação (v0.1.3)
+- O iPhone tinha recebido um backup antigo (até 12/07/2026, com Treino D). Agora, ao importar, aparece um resumo
+  com o período das sessões e a data em que o arquivo foi exportado, para perceber na hora se o arquivo é antigo.
+- Importar um backup mais novo substitui o plano importado antes (o Treino D antigo não fica sobrando).
+
+## 03/12/2026 · importar backup no iPhone (v0.1.2)
+- Corrigido: no Safari do iPhone, escolher o .json não fazia nada. O seletor de arquivo agora fica dentro da
+  página e sem filtro de tipo (o iOS deixava o backup cinza ou não avisava a escolha), e a leitura usa FileReader.
+- Cada etapa avisa ("Lendo…", "Importando…") e qualquer falha mostra o motivo. Ao terminar, abre o Histórico.
+- O botão "Importar backup" da tela inicial já abre o seletor, sem passar pelo Perfil.
+
+## 02/12/2026 · importação do backup real no rascunho-v2
+Testado com o backup real do iPhone (`backup-treino-2026-12-02.json`: 266 sessões, 78 medidas, plano PPL).
+O backup não foi para o repositório (é público).
+- Corrigido: reimportar trocava "Tríceps corda" (kg) por "Tríceps corda [barras]" (placas) e multiplicava a
+  carga por 5. Agora cada exercício guarda a chave do nome original. Os de placas aparecem como "… (placas)".
+- Corrigido: sessões de mesociclos antigos ("Treino A: Peitoral…") viravam o "A" do plano atual ("Treino A: Perna").
+  Só ligam ao plano quando o nome bate; as outras mostram o nome original no Histórico.
+- Corrigido: fita por lado ("Bíceps D/E", "Coxa D/E", "Pant. D/E") virava chave errada e a Perimetria não aparecia
+  (a tela procurava "cintura"). Agora guarda cada lado e a média; tela Corpo mostra qualquer medida de fita, com Glúteo.
+- Massa magra calculada por peso × (1 − gordura%) quando o backup não traz.
+- Técnica por exercício e observação da sessão passam a ser importadas.
+- Conferência: 6.243 séries válidas e 2.835,6 t no total, iguais às fórmulas do app antigo; importar duas vezes não duplica.
+
+
+## 02/12/2026 — hospedagem
+- App movido de `index.html` (raiz) para `app/index.html`, sem alteração de conteúdo.
+- Publicação no GitHub Pages por GitHub Actions (só a pasta `app/`); endereço e dados do iPhone mantidos.
+- Adicionados `worker/` (Cloudflare Worker + D1, ainda sem uso), `docs/` e `CLAUDE.md`.
+- Proposta de reestruturação guardada em `rascunho-v2/`, fora da publicação.

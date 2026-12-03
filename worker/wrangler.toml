@@ -1,0 +1,13 @@
+name = "treino"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Criar o banco uma vez: wrangler d1 create treino  → colar o database_id abaixo.
+[[d1_databases]]
+binding = "DB"
+database_name = "treino"
+database_id = "PREENCHER_AO_CRIAR"
+
+# v0.3: resumo semanal no domingo 20h de Brasília.
+# [triggers]
+# crons = ["0 23 * * 0"]
