@@ -1,5 +1,11 @@
 # Changelog
 
+## 03/12/2026 · importar backup no iPhone (v0.1.2)
+- Corrigido: no Safari do iPhone, escolher o .json não fazia nada. O seletor de arquivo agora fica dentro da
+  página e sem filtro de tipo (o iOS deixava o backup cinza ou não avisava a escolha), e a leitura usa FileReader.
+- Cada etapa avisa ("Lendo…", "Importando…") e qualquer falha mostra o motivo. Ao terminar, abre o Histórico.
+- O botão "Importar backup" da tela inicial já abre o seletor, sem passar pelo Perfil.
+
 ## 02/12/2026 · importação do backup real no rascunho-v2
 Testado com o backup real do iPhone (`backup-treino-2026-12-02.json`: 266 sessões, 78 medidas, plano PPL).
 O backup não foi para o repositório (é público).
