@@ -3,7 +3,7 @@
 ## Agora — hospedagem (02/12/2026)
 - [x] Repositório na estrutura do Jardim Digital/Prumo: `app/`, `worker/`, `docs/`, workflow de publicação.
 - [x] App movido para `app/index.html` sem nenhuma alteração.
-- [ ] Trocar a fonte do GitHub Pages para "GitHub Actions" e juntar `infra/hospedagem` na `main` (ver HOSPEDAGEM.md).
+- [x] Fonte do GitHub Pages trocada para "GitHub Actions" e `infra/hospedagem` junta na `main` (03/12/2026).
 - [ ] Conferir no iPhone que o app abre igual e o histórico está lá.
 
 ## Depois — aos poucos, um ajuste por vez (a pedido)
