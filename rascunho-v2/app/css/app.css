@@ -73,3 +73,7 @@ svg.graf{width:100%;height:130px;display:block}
 .card.ex.feito{opacity:.92}
 .cmp{display:grid;grid-template-columns:44px 1fr 1fr 1.2fr;gap:6px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06);font:500 15px var(--num);align-items:center}
 .cmp.cab{font:500 12px var(--txt,inherit);color:var(--t3);text-transform:uppercase;letter-spacing:.04em}
+/* arrastar a série para a direita apaga */
+.serie[data-si]{touch-action:pan-y;transition:transform .15s ease;position:relative;border-radius:12px}
+.serie.apagar{background:rgba(255,107,94,.18)}
+.serie.apagar::before{content:"Apagar";position:absolute;left:-70px;top:50%;transform:translateY(-50%);color:var(--ruim);font-weight:600;font-size:14px}

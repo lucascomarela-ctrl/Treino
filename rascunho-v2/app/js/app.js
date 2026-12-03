@@ -204,7 +204,7 @@
       var k = 0;
       it.series.forEach(function (s, j) {
         var aq = !!s.aquecimento, nr = aq ? null : ++k;
-        h += '<div class="serie' + (aq ? ' aq' : '') + '"><span class="num">' + (aq ? 'AQ' : nr) + '</span>' +
+        h += '<div class="serie' + (aq ? ' aq' : '') + '" data-si="' + i + '-' + j + '"><span class="num">' + (aq ? 'AQ' : nr) + '</span>' +
           (iso ? '<input inputmode="numeric" data-i="' + i + '" data-j="' + j + '" data-c="seg" value="' + (s.seg != null ? s.seg : '') + '" placeholder="seg" aria-label="Segundos">' + '<span class="t3 peq">segundos</span>'
                : '<input inputmode="decimal" data-i="' + i + '" data-j="' + j + '" data-c="carga" value="' + (s.carga != null ? TR.fmt(s.carga) : '') + '" placeholder="' + ((ex.fator || 1) > 1 ? 'placas' : 'kg') + '" aria-label="Carga">' +
                  '<input inputmode="numeric" data-i="' + i + '" data-j="' + j + '" data-c="reps" value="' + (s.reps != null ? s.reps : '') + '" placeholder="reps" aria-label="Repetições">') +
@@ -225,6 +225,29 @@
     });
     $app.querySelectorAll('[data-add]').forEach(function (el) {
       el.onclick = function () { var l = r.itens[el.dataset.add].series, ult = l[l.length - 1] || {}; l.push({ carga: ult.carga, reps: ult.reps, feita: false }); salvarRascunho(r); telaSessao(r); };
+    });
+    // Arrastar a série para a direita apaga (com "Desfazer" por 6 s). Toque curto continua normal.
+    $app.querySelectorAll('.serie[data-si]').forEach(function (row) {
+      var x0 = null, y0 = 0, dx = 0, id = null, horiz = false, arrastou = false;
+      row.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; horiz = false; arrastou = false; id = e.pointerId; });
+      row.addEventListener('pointermove', function (e) {
+        if (x0 == null || e.pointerId !== id) return;
+        dx = e.clientX - x0; var dy = e.clientY - y0;
+        if (!horiz && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.5 && dx > 0) { horiz = true; try { row.setPointerCapture(id); } catch (err) {} if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+        if (horiz) { var d = Math.max(0, dx); row.style.transform = 'translateX(' + d + 'px)'; row.classList.toggle('apagar', d > 90); }
+      });
+      function soltar() {
+        if (x0 == null) return; x0 = null; arrastou = horiz;
+        if (horiz && dx > 90) {
+          var p = row.dataset.si.split('-'), it = r.itens[+p[0]], j = +p[1], tirada = it.series.splice(j, 1)[0];
+          salvarRascunho(r); telaSessao(r);
+          toast('Série apagada.', 'Desfazer', function () { it.series.splice(j, 0, tirada); salvarRascunho(r); telaSessao(r); });
+        } else { row.style.transform = ''; row.classList.remove('apagar'); }
+        horiz = false;
+      }
+      row.addEventListener('pointerup', soltar); row.addEventListener('pointercancel', soltar);
+      // depois de um arrasto, não deixa o toque virar clique no ✓
+      row.addEventListener('click', function (e) { if (arrastou) { e.stopPropagation(); e.preventDefault(); } }, true);
     });
     $app.querySelectorAll('[data-concluir]').forEach(function (el) { el.onclick = function () { concluirExercicio(r, +el.dataset.concluir); }; });
     $app.querySelectorAll('[data-reabrir]').forEach(function (el) { el.onclick = function () { r.itens[el.dataset.reabrir].concluido = false; salvarRascunho(r); telaSessao(r); }; });

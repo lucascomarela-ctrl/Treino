@@ -1,5 +1,9 @@
 # Changelog
 
+## 03/12/2026 · arrastar para apagar série (v0.1.5)
+- Arrastar uma série para a direita apaga (a linha fica vermelha com "Apagar" a partir de ~90 px).
+  Arrasto curto volta ao lugar. Aparece "Desfazer" por 6 s. Toque no ✓ e nos campos continua igual.
+
 ## 03/12/2026 · concluir série e variação (v0.1.4)
 - De volta do app antigo: ao marcar uma série, aparece a diferença para a mesma série da última vez
   (carga primeiro; se a carga é igual, reps), por exemplo "▲ +5 kg vs 25×12".
