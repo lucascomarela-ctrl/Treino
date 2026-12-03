@@ -1,5 +1,10 @@
 # Changelog
 
+## 03/12/2026 · dados de exemplo não se misturam (v0.1.7)
+- O app da Tela de Início do iPhone ficou com os dados de exemplo e um treino em andamento feito com eles,
+  e a "última vez" vinha do exemplo. Agora importar um backup apaga os dados de exemplo e descarta esse
+  treino em andamento; um rascunho com exercício que não existe mais também é descartado.
+
 ## 03/12/2026 · editar série marcada e nome do exercício (v0.1.6)
 - Série já marcada (✓) pode ser editada: carga e reps salvam a cada dígito e a variação e o total do topo
   se recalculam na hora.

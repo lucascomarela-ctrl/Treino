@@ -41,6 +41,8 @@
   // ---------- Treino ----------
   function telaTreino() {
     var r = lerRascunho();
+    // Rascunho com exercício que não existe mais (ex.: dados de exemplo apagados) é descartado.
+    if (r && r.itens && r.itens.some(function (it) { return !estado.exMap[it.exercicioId]; })) { localStorage.removeItem(RASCUNHO); r = null; }
     if (r) return telaSessao(r);
     if (!estado.planos.length) return vazio();
     var ultimaPorPlano = {};
@@ -99,7 +101,13 @@
       if (!j || (j.app !== 'treino' && !Array.isArray(j.sessions || j.sessoes || j.sessoes_completas)))
         throw new Error('"' + f.name + '" não parece um backup do Treino: não achei a lista de sessões.');
       toast('Importando…');
-      return TR.db.importar(j);
+      // Backup de verdade tira os dados de exemplo (e um treino em andamento feito com eles),
+      // para o exemplo nunca servir de referência da última vez nem entrar no XP.
+      return TR.demo.apagar().then(function () {
+        var rr = lerRascunho();
+        if (rr && rr.itens && rr.itens.some(function (it) { var e = estado.exMap[it.exercicioId]; return !e || e.demo; })) localStorage.removeItem(RASCUNHO);
+        return TR.db.importar(j);
+      });
     }).then(function (r) {
       return recarregar().then(function () {
         estado.aba = 'historico'; render();
