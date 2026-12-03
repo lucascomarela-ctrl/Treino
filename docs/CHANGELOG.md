@@ -1,5 +1,11 @@
 # Changelog
 
+## 03/12/2026 · app antigo: tela sem tremida e sem faixa preta
+- Refeita a arquitetura de posicionamento: o JS não mede nem mexe mais no layout. O `#shell` fica fixo nas
+  quatro bordas da tela (some a faixa preta embaixo das abas, que vinha de uma altura menor que a tela) e,
+  ao tocar num campo, quem leva o campo para cima do teclado é o próprio iOS, num movimento só (some a
+  tremida, que vinha de vários reajustes seguidos de altura, posição e rolagem). Visual e funções iguais.
+
 ## 03/12/2026 · app antigo: arrastar a série para apagar
 - `app/index.html` (app antigo) ganhou só isto: arrastar a série para a direita apaga, com "Desfazer" por 5 s.
   Arrasto curto volta ao lugar; toque no ✓ e nos campos continua igual. Nada mais mudou no app.

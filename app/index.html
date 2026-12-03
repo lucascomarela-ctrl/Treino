@@ -34,8 +34,8 @@ html,body{background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,"SF 
    elemento com rolagem e o #app. Assim nenhum campo pode ficar atras do
    teclado, e nao existe mais "corrigir a posicao depois" via JS.        */
 html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
-#shell{position:absolute;left:0;right:0;top:0;height:100%;
-  display:flex;flex-direction:column;overflow:hidden}
+#shell{position:fixed;top:0;right:0;bottom:0;left:0;
+  display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
 #app{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;
   overscroll-behavior:contain;scroll-padding-bottom:var(--acess,0px)}
 
@@ -121,7 +121,7 @@ body.kb .nav{display:none}
 .nav button.on .ic{background:var(--acc-soft)}
 
 /* ---------- folhas (modais) que sobem de baixo ---------- */
-.mask{position:fixed;left:0;right:0;top:0;height:var(--vvh,100%);z-index:60;background:rgba(5,6,5,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+.mask{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100%);z-index:60;background:rgba(5,6,5,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
   display:flex;align-items:flex-end;justify-content:center}
 .modal{background:var(--card);border:1px solid var(--line);border-bottom:none;border-radius:28px 28px 0 0;width:100%;max-width:560px;
   padding:10px 20px calc(18px + env(safe-area-inset-bottom));max-height:calc(var(--vvh,100vh) - 44px);overflow:auto;
@@ -2100,150 +2100,69 @@ if(RASC_REC)flash("Treino em andamento recuperado ✓");
 document.addEventListener("input",agendarRascunho,true);
 document.addEventListener("change",agendarRascunho,true);
 
-/* ================= viewport e teclado =================
-   Nesta arquitetura o JS nao "corrige rolagem". Ele so mantem o #shell
-   com a altura exata da area visivel. Quando o teclado sobe, a area de
-   rolagem encolhe e todo o conteudo continua alcancavel acima dele.
+/* ================= viewport e teclado (refeito em 03/12/2026) =================
+   Antes o JS media a area visivel a cada etapa do teclado e redimensionava e
+   reposicionava o #shell (altura, top, scrollTo, "destravar"). Cada ajuste era
+   um pequeno salto: era a "tremida" ao tocar numa celula. E quando o iOS
+   devolvia uma altura menor que a tela, o #shell ficava curto e sobrava a
+   faixa preta embaixo da barra de abas.
 
-   Duas coisas o visualViewport nao resolve sozinho e por isso sao
-   tratadas aqui:
-   a) a barra de acessorios do iOS ("Preencher Automaticamente" / sugestoes
-      de teclados como o SwiftKey) fica POR CIMA da area visivel e nem
-      sempre entra na conta. Reservamos um espaco fixo para ela;
-   b) teclados de terceiros abrem em duas etapas de altura. Como aqui cada
-      etapa apenas reajusta a altura do shell, nao existe mais o problema
-      de acertar o instante certo: qualquer etapa fica correta.        */
-const ACESSORIOS=52;     /* faixa reservada acima do teclado */
-const FOLGA_TOPO_MIN=12;
-let campoFoco=null, manual=false, tRevela=null;
-
+   Agora o layout NUNCA e medido nem mexido pelo JS:
+   - o #shell e fixo nas quatro bordas da tela (CSS), sempre do tamanho dela;
+   - ao focar um campo, quem leva o campo para cima do teclado e o proprio iOS,
+     num unico movimento nativo e suave. O app nao rola nada por conta propria;
+   - o JS so informa a altura do teclado (--acess) para sobrar espaco no fim
+     da lista, e liga a classe "kb" (que esconde a barra de abas).          */
 const elShell=()=>document.getElementById("shell");
 const elApp=()=>document.getElementById("app");
-
-function alturaTeclado(){
-  const vv=window.visualViewport;
-  return vv?Math.max(0,Math.round(window.innerHeight-vv.height)):0;
-}
-/* unica funcao que mexe no layout: iguala o shell a area visivel */
-function sincronizarViewport(){
-  const vv=window.visualViewport, sh=elShell(), app=elApp();
-  if(!sh)return;
-  /* minimizado, o iOS informa uma area visivel zerada ou minuscula. Se o
-     shell fosse encolhido para isso, ao voltar o app ficava com a tela
-     preta ate ser reiniciado. Em segundo plano o layout nao e tocado. */
-  if(document.visibilityState==="hidden")return;
-  const h=Math.round(vv?vv.height:window.innerHeight);
-  if(h<150){sh.style.height="";sh.style.top="0px";return}
-  const kb=alturaTeclado(), comTeclado=kb>80;
-  sh.style.height=h+"px";
-  /* a pagina nunca deve rolar; se o Safari deslocar, volta ao lugar */
-  if(vv&&vv.offsetTop>0)sh.style.top=Math.round(vv.offsetTop)+"px";
-  else sh.style.top="0px";
-  document.documentElement.style.setProperty("--vvh",h+"px");
-  document.documentElement.style.setProperty("--acess",comTeclado?ACESSORIOS+"px":"0px");
-  document.body.classList.toggle("kb",comTeclado);
-  if(window.scrollY!==0){try{window.scrollTo(0,0)}catch(e){}}
-}
-window.sincronizarViewport=sincronizarViewport;
-
-/* iOS standalone: depois que o teclado fecha, o WebKit as vezes deixa o
-   viewport "preso" menor (innerHeight e visualViewport.height nao voltam),
-   o que deixa uma faixa preta embaixo da barra de abas. Guardamos a maior
-   altura ja vista sem teclado e, se a atual ficar abaixo dela, forcamos o
-   WebKit a remedir escondendo e mostrando o #shell num unico reflow.   */
-let alturaMax=0, larguraRef=0;
 function campoAtivo(){
   const a=document.activeElement;
   return !!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"));
 }
-function registrarAlturaMax(){
-  if(document.visibilityState==="hidden"||campoAtivo())return;
-  const w=window.innerWidth, h=window.innerHeight;
-  if(w!==larguraRef){larguraRef=w;alturaMax=h;return}   /* girou: recomeca */
-  if(h>alturaMax)alturaMax=h;
+function alturaTeclado(){
+  const vv=window.visualViewport;
+  return vv?Math.max(0,Math.round(window.innerHeight-vv.height)):0;
 }
-function destravarViewport(){
-  if(document.visibilityState==="hidden"||campoAtivo())return false;
-  if(window.innerWidth!==larguraRef||!alturaMax)return false;
-  if(window.innerHeight>=alturaMax-4)return false;
-  const sh=elShell(), app=elApp();
-  if(!sh)return false;
-  const top=app?app.scrollTop:0;
-  sh.style.display="none";
-  void sh.offsetHeight;          /* reflow sincrono, sem pintar no meio */
-  sh.style.display="";
-  if(app)app.scrollTop=top;
-  sincronizarViewport();
-  return true;
+/* so variaveis de CSS e uma classe; nenhuma medida de layout e alterada */
+function sincronizarViewport(){
+  if(document.visibilityState==="hidden")return;
+  const vv=window.visualViewport, kb=alturaTeclado(), comTeclado=kb>80&&campoAtivo();
+  const st=document.documentElement.style;
+  st.setProperty("--acess",comTeclado?kb+"px":"0px");
+  st.setProperty("--vvh",Math.round(vv?vv.height:window.innerHeight)+"px");
+  st.setProperty("--vvt",Math.round(vv?vv.offsetTop:0)+"px");
+  document.body.classList.toggle("kb",comTeclado);
 }
+window.sincronizarViewport=sincronizarViewport;
+/* teclado fechado e nenhum campo ativo: se a pagina ficou deslocada, volta ao zero */
 function conferirViewport(){
-  if(!destravarViewport())registrarAlturaMax();
-  else setTimeout(()=>{sincronizarViewport();registrarAlturaMax()},120);
+  sincronizarViewport();
+  if(!campoAtivo()&&window.scrollY!==0){try{window.scrollTo(0,0)}catch(e){}}
 }
+function registrarAlturaMax(){}
+function destravarViewport(){return false}
+function revelarFoco(){}          /* o iOS ja leva o campo para a vista */
 window.destravarViewport=destravarViewport;
-
-/* a barra de progresso agora fica fora da area rolavel: o topo do #app ja
-   comeca abaixo dela, entao basta uma folga visual minima */
-function folgaTopo(){ return FOLGA_TOPO_MIN; }
-function sugDoCampo(el){
-  const nx=el&&el.nextElementSibling;
-  return (nx&&nx.classList&&nx.classList.contains("sug")&&nx.offsetHeight>0&&nx.style.display!=="none")?nx:null;
-}
-/* Rola o container o MINIMO necessario, e so quando algo esta mesmo
-   encoberto. Nunca recentraliza por conta propria: e isso que antes
-   desfazia o arrasto do usuario.                                     */
-function revelarFoco(forcar){
-  const el=campoFoco, app=elApp();
-  if(!el||!app||!el.isConnected||document.activeElement!==el)return;
-  if(manual&&!forcar)return;
-  const rc=app.getBoundingClientRect(), r=el.getBoundingClientRect();
-  const limTopo=rc.top+folgaTopo(), limBase=rc.bottom-ACESSORIOS;
-  if(limBase-limTopo<60)return;
-  let dy=0;
-  const sg=sugDoCampo(el);
-  const fim=sg?Math.max(r.bottom,sg.getBoundingClientRect().bottom):r.bottom;
-  if(r.top<limTopo)            dy=r.top-limTopo;            /* atras do cabecalho */
-  else if(r.bottom>limBase)    dy=r.bottom-limBase;         /* atras do teclado   */
-  else if(sg&&fim>limBase){                                  /* lista cortada     */
-    dy=Math.min(fim-limBase, r.top-limTopo);                 /* sem esconder o campo */
-    if(dy<=0)return;
-  }else return;
-  if(Math.abs(dy)<8)return;
-  app.scrollTop=Math.max(0,Math.round(app.scrollTop+dy));
-}
 window.revelarFoco=revelarFoco;
+let campoFoco=null, manual=false;
 
-/* ---- eventos ---- */
 if(window.visualViewport){
-  window.visualViewport.addEventListener("resize",()=>{
-    sincronizarViewport();
-    /* cada etapa de abertura do teclado reconfere, sem depender de timing */
-    clearTimeout(tRevela);tRevela=setTimeout(()=>revelarFoco(true),60);
-  });
+  window.visualViewport.addEventListener("resize",sincronizarViewport);
   window.visualViewport.addEventListener("scroll",sincronizarViewport);
 }
-window.addEventListener("resize",()=>{sincronizarViewport();registrarAlturaMax()});
+window.addEventListener("resize",sincronizarViewport);
 window.addEventListener("orientationchange",()=>setTimeout(sincronizarViewport,250));
-
 document.addEventListener("focusin",e=>{
   const el=e.target;
   if(!el||(el.tagName!=="INPUT"&&el.tagName!=="TEXTAREA"&&el.tagName!=="SELECT"))return;
-  campoFoco=el;manual=false;
-  sincronizarViewport();
-  clearTimeout(tRevela);
-  /* revela agora e de novo quando o teclado terminar de subir */
-  revelarFoco(true);
-  tRevela=setTimeout(()=>revelarFoco(true),320);
+  campoFoco=el;
 });
 document.addEventListener("focusout",()=>{
   setTimeout(()=>{
-    const a=document.activeElement;
-    if(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"))return;
-    campoFoco=null;manual=false;clearTimeout(tRevela);
+    if(campoAtivo())return;          /* pulou de um campo para outro: nada muda */
+    campoFoco=null;
     sincronizarViewport();
-    /* da tempo do teclado terminar de descer e confere se o iOS travou */
-    setTimeout(conferirViewport,160);
-    setTimeout(conferirViewport,600);
+    setTimeout(conferirViewport,400);
   },120);
 });
 /* o dedo tem prioridade: durante o arrasto o app nao reposiciona nada */
