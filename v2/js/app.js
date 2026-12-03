@@ -65,7 +65,47 @@
     $app.innerHTML = '<div class="card"><h2 class="n" style="margin:0 0 6px">Bem-vindo ao novo Treino</h2><p class="t2">Importe o backup do app antigo em <b>Perfil</b>, ou veja o app funcionando com dados de exemplo.</p>' +
       '<button class="btn-acao btn-full" id="b-demo">Ver com dados de exemplo</button><div style="height:8px"></div><button class="btn-sec btn-full" id="b-imp">Importar backup</button></div>';
     document.getElementById('b-demo').onclick = function () { TR.demo.carregar().then(recarregar); };
-    document.getElementById('b-imp').onclick = function () { estado.aba = 'perfil'; render(); };
+    document.getElementById('b-imp').onclick = escolherBackup;
+  }
+
+  // ---------- Importar backup ----------
+  // iPhone (Safari): o seletor só dispara "change" com o <input> dentro da página, e o filtro
+  // accept=".json" deixa o backup cinza quando o iOS não reconhece o tipo. Por isso: input fixo no
+  // DOM, sem filtro, leitura por FileReader e aviso em cada etapa (nada falha calado).
+  function escolherBackup() {
+    var inp = document.getElementById('inp-backup');
+    if (!inp) {
+      inp = document.createElement('input'); inp.type = 'file'; inp.id = 'inp-backup';
+      inp.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;opacity:0';
+      document.body.appendChild(inp);
+      inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; inp.value = ''; if (f) importarArquivo(f); });
+    }
+    inp.click();
+  }
+  function lerTexto(f) {
+    return new Promise(function (ok, erro) {
+      var r = new FileReader();
+      r.onload = function () { ok(String(r.result || '')); };
+      r.onerror = function () { erro(new Error('o aparelho não deixou ler o arquivo')); };
+      r.readAsText(f);
+    });
+  }
+  function importarArquivo(f) {
+    toast('Lendo ' + TR.esc(f.name) + '…');
+    lerTexto(f).then(function (t) {
+      var j;
+      try { j = JSON.parse(t.replace(/^﻿/, '').replace(/\bNaN\b/g, 'null').replace(/-?\bInfinity\b/g, 'null')); }
+      catch (e) { throw new Error('"' + f.name + '" não é um backup .json válido (' + Math.round(f.size / 1024) + ' KB).'); }
+      if (!j || (j.app !== 'treino' && !Array.isArray(j.sessions || j.sessoes || j.sessoes_completas)))
+        throw new Error('"' + f.name + '" não parece um backup do Treino: não achei a lista de sessões.');
+      toast('Importando…');
+      return TR.db.importar(j);
+    }).then(function (r) {
+      return recarregar().then(function () {
+        estado.aba = 'historico'; render();
+        toast('Importado: ' + r.sessoes + ' sessões, ' + r.medidas + ' medidas' + (r.planos ? ', ' + r.planos + ' treinos do plano' : '') + '.');
+      });
+    }).catch(function (e) { alert('Não consegui importar.\n\n' + (e && e.message || e)); });
   }
   function iniciar(planoId) {
     var p = estado.planos.find(function (x) { return x.id === planoId; });
@@ -274,15 +314,7 @@
     document.getElementById('p-exp').onclick = function () {
       TR.db.exportar().then(function (o) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = 'treino-backup-' + TR.hoje() + '.json'; a.click(); });
     };
-    document.getElementById('p-imp').onclick = function () {
-      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
-      inp.onchange = function () {
-        var f = inp.files[0]; if (!f) return;
-        f.text().then(function (t) { return TR.db.importar(JSON.parse(t.replace(/\bNaN\b/g, 'null').replace(/-?\bInfinity\b/g, 'null'))); }).then(function (r) { toast('Importado: ' + r.sessoes + ' sessões, ' + r.medidas + ' medidas' + (r.planos ? ', ' + r.planos + ' treinos do plano' : '') + '.'); return recarregar(); })
-          .catch(function (e) { alert('Não consegui importar: ' + e.message); });
-      };
-      inp.click();
-    };
+    document.getElementById('p-imp').onclick = escolherBackup;
     var bd = document.getElementById('p-demo'); if (bd) bd.onclick = function () { if (confirm('Apagar todos os dados de exemplo?')) TR.demo.apagar().then(recarregar); };
   }
 
