@@ -1,7 +1,7 @@
 /* Service worker: abre offline. Subir a versão a cada publicação que mude arquivos. */
-var VERSAO = 'treino-v0.1.7';
+var VERSAO = 'treino-v0.1.8';
 var ARQUIVOS = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icone.svg',
-  'js/util.js', 'js/db.js', 'js/metricas.js', 'js/gamificacao.js', 'js/ia.js', 'js/saude.js', 'js/demo.js', 'js/app.js'];
+  'js/util.js', 'js/db.js', 'js/metricas.js', 'js/gamificacao.js', 'js/ia.js', 'js/saude.js', 'js/demo.js', 'js/app.js', 'js/viewport.js'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSAO).then(function (c) { return c.addAll(ARQUIVOS); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== VERSAO; }).map(function (k) { return caches.delete(k); })); }));

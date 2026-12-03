@@ -1,5 +1,9 @@
 # Changelog
 
+## 03/12/2026 · viewport do iPhone igual ao app antigo (v0.1.8)
+- Portada do app antigo a arquitetura de viewport (página fixa, #shell com a altura do visualViewport, só o #app
+  rola, zoom desligado): tira o "repique" ao tocar num campo e a faixa preta embaixo da barra de abas.
+
 ## 03/12/2026 · dados de exemplo não se misturam (v0.1.7)
 - O app da Tela de Início do iPhone ficou com os dados de exemplo e um treino em andamento feito com eles,
   e a "última vez" vinha do exemplo. Agora importar um backup apaga os dados de exemplo e descarta esse
