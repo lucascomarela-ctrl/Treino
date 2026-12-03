@@ -1,5 +1,12 @@
 # Changelog
 
+## 03/12/2026 · editar série marcada e nome do exercício (v0.1.6)
+- Série já marcada (✓) pode ser editada: carga e reps salvam a cada dígito e a variação e o total do topo
+  se recalculam na hora.
+- Tocar no nome do exercício (✎) abre a edição: renomear em todo o histórico (as sessões continuam ligadas,
+  o id não muda), trocar por um exercício que já existe (a comparação passa a usar o histórico dele) ou
+  usar como exercício novo só neste treino.
+
 ## 03/12/2026 · arrastar para apagar série (v0.1.5)
 - Arrastar uma série para a direita apaga (a linha fica vermelha com "Apagar" a partir de ~90 px).
   Arrasto curto volta ao lugar. Aparece "Desfazer" por 6 s. Toque no ✓ e nos campos continua igual.

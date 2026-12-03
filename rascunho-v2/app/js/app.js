@@ -138,6 +138,14 @@
     if (dr) return '<span class="' + (dr > 0 ? 'up' : 'down') + '">' + (dr > 0 ? '▲ +' : '▼ −') + Math.abs(dr) + (ex.tipo === 'tempo' ? ' s' : Math.abs(dr) === 1 ? ' rep' : ' reps') + '</span>';
     return '<span class="eq">= igual</span>';
   }
+  // Variação da série j do item contra a mesma série efetiva da última vez ('' se não marcada).
+  function dserHtml(r, it, j) {
+    var ex = estado.exMap[it.exercicioId] || {}, s = it.series[j];
+    if (!s || !s.feita || s.aquecimento) return '';
+    var u = TR.m.ultimaVez(estado.sessoes, it.exercicioId, r.data); if (!u) return '';
+    var nr = efetivas(it.series.slice(0, j + 1)).length, a = efetivas(u.series)[nr - 1];
+    return difSerie(ex, s, a) + (a ? ' <span class="t3">vs ' + fmtSerie(ex, a) + '</span>' : '');
+  }
   function preenchida(ex, s) { return s.carga != null && (ex.tipo === 'tempo' ? s.seg != null : s.reps != null); }
   // Números do exercício: séries efetivas, carga máxima (kg), volume (kg) e melhor e1RM (kg).
   function statsEx(exId, series) {
@@ -146,6 +154,50 @@
     ef.forEach(function (s) { max = Math.max(max, (s.carga || 0) * f); });
     return { n: ef.length, max: max, vol: TR.m.tonelagem({ itens: [{ exercicioId: exId, series: ef }] }, estado.exMap), e1: TR.m.melhorE1rm([{ data: '0', itens: [{ exercicioId: exId, series: ef }] }], exId) || 0, ef: ef };
   }
+  // ---------- Editar o nome do exercício (no treino em andamento) ----------
+  // Três saídas: escolher um exercício que já existe (a comparação passa a usar o histórico dele),
+  // renomear este exercício em todo o histórico (o id não muda, então nada se perde) ou criar um novo só para hoje.
+  function editarNomeEx(r, i) {
+    var it = r.itens[i], atual = estado.exMap[it.exercicioId] || { nome: '' };
+    var usos = {}; estado.sessoes.forEach(function (s) { (s.itens || []).forEach(function (x) { usos[x.exercicioId] = (usos[x.exercicioId] || 0) + 1; }); });
+    var m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div class="folha"><h2 class="n" style="margin:0 0 8px">Nome do exercício</h2>' +
+      '<input id="n-nome" autocomplete="off" value="' + TR.esc(atual.nome) + '" aria-label="Nome do exercício">' +
+      '<div id="n-sug" style="margin-top:6px"></div>' +
+      '<div style="height:12px"></div><button class="btn-acao btn-full" id="n-ren">Renomear em todo o histórico</button>' +
+      '<div class="t3 peq" style="margin:4px 2px 0">Corrige o nome. As ' + (usos[atual.id] || 0) + ' sessões com este exercício continuam ligadas a ele.</div>' +
+      '<div style="height:10px"></div><button class="btn-sec btn-full" id="n-novo">Usar como exercício novo só neste treino</button>' +
+      '<div style="height:8px"></div><button class="btn-sec btn-full" id="n-x">Cancelar</button></div>';
+    document.body.appendChild(m);
+    var inp = m.querySelector('#n-nome'), sug = m.querySelector('#n-sug');
+    function trocarPara(id) { it.exercicioId = id; salvarRascunho(r); m.remove(); telaSessao(r); toast('Agora comparando com o histórico de ' + TR.esc(nomeEx(id)) + '.'); }
+    function sugerir() {
+      var q = TR.chaveEx(inp.value);
+      var lista = estado.exs.filter(function (e) { return e.id !== atual.id && (!q || TR.chaveEx(e.nome).indexOf(q) >= 0); })
+        .sort(function (a, b) { return (usos[b.id] || 0) - (usos[a.id] || 0); }).slice(0, 6);
+      sug.innerHTML = lista.length ? '<div class="t3 peq" style="margin:4px 2px">Ou trocar por um que já existe:</div>' + lista.map(function (e) {
+        return '<button class="lista-item" style="width:100%;background:none;text-align:left;min-height:44px" data-ex="' + e.id + '"><span>' + TR.esc(e.nome) + '</span><span class="t3 peq">' + (usos[e.id] || 0) + ' sessões</span></button>';
+      }).join('') : '';
+      sug.querySelectorAll('[data-ex]').forEach(function (b) { b.onclick = function () { trocarPara(b.dataset.ex); }; });
+    }
+    inp.oninput = sugerir; sugerir();
+    m.querySelector('#n-x').onclick = function () { m.remove(); };
+    m.querySelector('#n-ren').onclick = function () {
+      var nome = inp.value.trim(); if (!nome) return;
+      var igual = estado.exs.find(function (e) { return e.id !== atual.id && TR.chaveEx(e.nome) === TR.chaveEx(nome); });
+      if (igual) { if (confirm('Já existe "' + igual.nome + '". Trocar este exercício por ele neste treino?')) trocarPara(igual.id); return; }
+      var ex = Object.assign({}, atual, { nome: nome });
+      TR.db.salvar('exercicios', ex).then(function () { estado.exMap[ex.id] = ex; estado.exs = estado.exs.map(function (e) { return e.id === ex.id ? ex : e; }); m.remove(); telaSessao(r); toast('Exercício renomeado.'); });
+    };
+    m.querySelector('#n-novo').onclick = function () {
+      var nome = inp.value.trim(); if (!nome) return;
+      var igual = estado.exs.find(function (e) { return TR.chaveEx(e.nome) === TR.chaveEx(nome); });
+      if (igual) { trocarPara(igual.id); return; }
+      var ex = { id: 'ex-' + TR.id(), chave: TR.chaveEx(nome), nome: nome, grupamento: TR.grupoDe(nome), tipo: TR.tipoDe(nome), fator: 1 };
+      TR.db.salvar('exercicios', ex).then(function () { estado.exMap[ex.id] = ex; estado.exs.push(ex); trocarPara(ex.id); });
+    };
+  }
+
   function concluirExercicio(r, i) {
     var it = r.itens[i], ex = estado.exMap[it.exercicioId] || {};
     var a = statsEx(it.exercicioId, it.series);
@@ -181,16 +233,22 @@
     };
   }
 
+  function atualizarTotal(r) {
+    var el = document.getElementById('tot-sessao'); if (!el) return;
+    var tot = 0, feitas = 0; r.itens.forEach(function (it) { it.series.forEach(function (s) { tot++; if (s.feita) feitas++; }); });
+    var parcial = { itens: r.itens.map(function (it) { return { exercicioId: it.exercicioId, series: it.series.filter(function (s) { return s.feita; }) }; }) };
+    el.textContent = feitas + '/' + tot + ' séries · ' + TR.fmt(TR.m.tonelagem(parcial, estado.exMap) / 1000, 1) + ' t';
+  }
   function telaSessao(r) {
     var p = estado.planos.find(function (x) { return x.id === r.planoId; }) || { letra: '?' };
     var tot = 0, feitas = 0; r.itens.forEach(function (it) { it.series.forEach(function (s) { tot++; if (s.feita) feitas++; }); });
     var parcial = { itens: r.itens.map(function (it) { return { exercicioId: it.exercicioId, series: it.series.filter(function (s) { return s.feita; }) }; }) };
     var h = '<div class="painel"><div class="linha"><div><span class="n" style="font-size:26px;font-weight:700;color:var(--acao)">' + TR.esc(p.letra) + '</span> <span class="t2">' + TR.diaLongo(r.data) + (r.academia ? ' · ' + TR.esc(r.academia) : '') + '</span></div>' +
-      '<div class="n">' + feitas + '/' + tot + ' séries · ' + TR.fmt(TR.m.tonelagem(parcial, estado.exMap) / 1000, 1) + ' t</div></div><div class="barra" style="margin-top:8px"><i style="width:' + (tot ? feitas / tot * 100 : 0) + '%"></i></div></div>';
+      '<div class="n" id="tot-sessao">' + feitas + '/' + tot + ' séries · ' + TR.fmt(TR.m.tonelagem(parcial, estado.exMap) / 1000, 1) + ' t</div></div><div class="barra" style="margin-top:8px"><i style="width:' + (tot ? feitas / tot * 100 : 0) + '%"></i></div></div>';
     r.itens.forEach(function (it, i) {
       var ex = estado.exMap[it.exercicioId] || {}, iso = ex.tipo === 'tempo';
       var u = TR.m.ultimaVez(estado.sessoes, it.exercicioId, r.data), efU = u ? efetivas(u.series) : [];
-      var topo = '<div class="t3 peq">' + TR.esc(grupoEx(it.exercicioId)) + ' · ' + TR.esc(it.alvo || '') + '</div><h3>' + TR.esc(nomeEx(it.exercicioId)) + '</h3>';
+      var topo = '<div class="t3 peq">' + TR.esc(grupoEx(it.exercicioId)) + ' · ' + TR.esc(it.alvo || '') + '</div><h3><button class="ext" data-nome="' + i + '" aria-label="Editar nome do exercício">' + TR.esc(nomeEx(it.exercicioId)) + ' <span class="lapis">✎</span></button></h3>';
       if (it.concluido) {
         // Exercício concluído: cartão recolhido com o resumo e a variação de volume contra a última vez.
         var a = statsEx(it.exercicioId, it.series), b = u ? statsEx(it.exercicioId, u.series) : null;
@@ -210,7 +268,7 @@
                  '<input inputmode="numeric" data-i="' + i + '" data-j="' + j + '" data-c="reps" value="' + (s.reps != null ? s.reps : '') + '" placeholder="reps" aria-label="Repetições">') +
           '<button class="chk' + (s.feita ? ' on' : '') + '" data-i="' + i + '" data-j="' + j + '" aria-label="Série feita">✓</button>' +
           // Série marcada: diferença para a mesma série da última vez.
-          (s.feita && !aq && u ? '<div class="dser delta">' + difSerie(ex, s, efU[nr - 1]) + (efU[nr - 1] ? ' <span class="t3">vs ' + fmtSerie(ex, efU[nr - 1]) + '</span>' : '') + '</div>' : '') + '</div>';
+          (s.feita && !aq && u ? '<div class="dser delta" data-dser="' + i + '-' + j + '">' + dserHtml(r, it, j) + '</div>' : '') + '</div>';
       });
       h += '<div class="linha" style="margin-top:6px"><button class="btn-sec" data-add="' + i + '">+ Série</button><label class="t3 peq" style="margin:0"><input type="checkbox" data-aq="' + i + '" style="width:auto;min-height:0"> 1ª é aquecimento</label></div>' +
         '<button class="btn-acao btn-full" data-concluir="' + i + '" style="margin-top:10px">✓ Concluir exercício</button></div>';
@@ -218,7 +276,12 @@
     h += '<button class="btn-acao btn-full" id="b-fim">Finalizar treino</button><div style="height:8px"></div><button class="btn-perigo btn-full" id="b-desc">Descartar treino</button>';
     $app.innerHTML = h;
     $app.querySelectorAll('.serie input').forEach(function (el) {
-      el.onchange = function () { var s = r.itens[el.dataset.i].series[el.dataset.j]; s[el.dataset.c] = TR.num(el.value); salvarRascunho(r); };
+      // Também depois de marcada (✓): salva a cada dígito e recalcula a variação e o total na hora.
+      el.oninput = el.onchange = function () {
+        var it = r.itens[el.dataset.i], s = it.series[el.dataset.j]; s[el.dataset.c] = TR.num(el.value); salvarRascunho(r);
+        var d = $app.querySelector('[data-dser="' + el.dataset.i + '-' + el.dataset.j + '"]'); if (d) d.innerHTML = dserHtml(r, it, +el.dataset.j);
+        atualizarTotal(r);
+      };
     });
     $app.querySelectorAll('.chk').forEach(function (el) {
       el.onclick = function () { var s = r.itens[el.dataset.i].series[el.dataset.j]; s.feita = !s.feita; salvarRascunho(r); telaSessao(r); };
@@ -249,6 +312,7 @@
       // depois de um arrasto, não deixa o toque virar clique no ✓
       row.addEventListener('click', function (e) { if (arrastou) { e.stopPropagation(); e.preventDefault(); } }, true);
     });
+    $app.querySelectorAll('[data-nome]').forEach(function (el) { el.onclick = function () { editarNomeEx(r, +el.dataset.nome); }; });
     $app.querySelectorAll('[data-concluir]').forEach(function (el) { el.onclick = function () { concluirExercicio(r, +el.dataset.concluir); }; });
     $app.querySelectorAll('[data-reabrir]').forEach(function (el) { el.onclick = function () { r.itens[el.dataset.reabrir].concluido = false; salvarRascunho(r); telaSessao(r); }; });
     $app.querySelectorAll('[data-aq]').forEach(function (el) {
