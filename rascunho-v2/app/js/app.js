@@ -123,6 +123,64 @@
   }
   function lerRascunho() { try { return JSON.parse(localStorage.getItem(RASCUNHO)); } catch (e) { return null; } }
   function salvarRascunho(r) { localStorage.setItem(RASCUNHO, JSON.stringify(r)); }
+  // ---------- Comparação com a última vez (como no app antigo) ----------
+  // Séries efetivas = sem aquecimento. A série N de hoje compara com a série N efetiva da última vez.
+  function efetivas(series) { return (series || []).filter(function (s) { return !s.aquecimento; }); }
+  function fmtSerie(ex, s) { return ex.tipo === 'tempo' ? (s.seg != null ? s.seg : '–') + 's' : TR.fmt(s.carga) + '×' + (s.reps != null ? s.reps : '–'); }
+  // Diferença de uma série contra a mesma série da última vez: carga primeiro; se a carga é igual, reps (ou segundos).
+  function difSerie(ex, h, a) {
+    if (!h) return '<span class="eq">·</span>';
+    if (!a) return '<span class="up">nova</span>';
+    var un = (ex.fator || 1) > 1 ? ' placas' : ' kg';
+    var dc = (h.carga || 0) - (a.carga || 0);
+    if (ex.tipo !== 'tempo' && Math.abs(dc) >= 0.05) return '<span class="' + (dc > 0 ? 'up' : 'down') + '">' + (dc > 0 ? '▲ +' : '▼ −') + TR.fmt(Math.abs(dc)) + un + '</span>';
+    var dr = ex.tipo === 'tempo' ? (h.seg || 0) - (a.seg || 0) : (h.reps || 0) - (a.reps || 0);
+    if (dr) return '<span class="' + (dr > 0 ? 'up' : 'down') + '">' + (dr > 0 ? '▲ +' : '▼ −') + Math.abs(dr) + (ex.tipo === 'tempo' ? ' s' : Math.abs(dr) === 1 ? ' rep' : ' reps') + '</span>';
+    return '<span class="eq">= igual</span>';
+  }
+  function preenchida(ex, s) { return s.carga != null && (ex.tipo === 'tempo' ? s.seg != null : s.reps != null); }
+  // Números do exercício: séries efetivas, carga máxima (kg), volume (kg) e melhor e1RM (kg).
+  function statsEx(exId, series) {
+    var ex = estado.exMap[exId] || {}, ef = efetivas(series).filter(function (s) { return preenchida(ex, s); }).map(function (s) { return Object.assign({}, s, { feita: true }); });
+    var f = ex.fator || 1, max = 0;
+    ef.forEach(function (s) { max = Math.max(max, (s.carga || 0) * f); });
+    return { n: ef.length, max: max, vol: TR.m.tonelagem({ itens: [{ exercicioId: exId, series: ef }] }, estado.exMap), e1: TR.m.melhorE1rm([{ data: '0', itens: [{ exercicioId: exId, series: ef }] }], exId) || 0, ef: ef };
+  }
+  function concluirExercicio(r, i) {
+    var it = r.itens[i], ex = estado.exMap[it.exercicioId] || {};
+    var a = statsEx(it.exercicioId, it.series);
+    if (!a.n) { toast('Preencha ao menos uma série antes de concluir.'); return; }
+    var u = TR.m.ultimaVez(estado.sessoes, it.exercicioId, r.data), b = u ? statsEx(it.exercicioId, u.series) : null;
+    if (b && !b.n) b = null;
+    var recAnt = TR.m.melhorE1rm(estado.sessoes.filter(function (s) { return s.data < r.data; }), it.exercicioId);
+    var novoRec = recAnt && a.e1 > recAnt + 0.05;
+    function tile(rot, v, un, base, unD) { return '<div class="kpi"><div class="r">' + rot + '</div><div class="v">' + v + '<small>' + un + '</small></div>' + (b ? TR.delta(base[0], base[1], { un: unD, casas: base[2] }) : '') + '</div>'; }
+    var tiles = '<div class="grade2" style="margin-top:12px">' +
+      tile('Séries efetivas', a.n, '', [a.n, b && b.n, 0], '') +
+      (ex.tipo === 'tempo' ? '' : tile('Carga máxima', TR.fmt(a.max), ' kg', [a.max, b && b.max, 1], ' kg')) +
+      tile('Volume', TR.fmt(a.vol / 1000, 2), ' t', [a.vol / 1000, b && b.vol / 1000, 2], ' t') +
+      (ex.tipo === 'tempo' ? '' : tile('Melhor e1RM', TR.fmt(a.e1), ' kg', [a.e1, b && b.e1, 1], ' kg')) + '</div>';
+    var cmp = '';
+    if (b) {
+      var efA = efetivas(u.series), n = Math.max(a.ef.length, efA.length);
+      cmp = '<div class="sobre">Série a série</div><div class="cmp cab"><span>Série</span><span>Hoje</span><span>' + TR.dia(u.data) + '</span><span>Δ</span></div>';
+      for (var k = 0; k < n; k++) cmp += '<div class="cmp"><span class="t3">' + (k + 1) + '</span><b>' + (a.ef[k] ? fmtSerie(ex, a.ef[k]) : '·') + '</b><span class="t2">' + (efA[k] ? fmtSerie(ex, efA[k]) : '·') + '</span>' + (a.ef[k] ? difSerie(ex, a.ef[k], efA[k]) : '<span class="t3">não feita</span>') + '</div>';
+    }
+    var m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div class="folha"><div class="t3 peq">' + TR.esc(ex.grupamento || '') + '</div><h2 class="n" style="margin:2px 0 4px">' + TR.esc(ex.nome || '') + '</h2>' +
+      '<div class="t2 peq">' + (b ? 'Hoje comparado com ' + TR.diaLongo(u.data) : 'Primeira vez que você registra este exercício') + ((ex.fator || 1) > 1 ? ' · carga em placas (×5 kg)' : '') + '</div>' +
+      (novoRec ? '<div class="aviso" style="margin-top:10px">🏆 <b>Novo recorde de e1RM: ' + TR.fmt(a.e1) + ' kg</b><br><span class="peq">o anterior era ' + TR.fmt(recAnt) + ' kg</span></div>' : '') +
+      tiles + cmp +
+      '<div style="height:14px"></div><button class="btn-acao btn-full" id="c-ok">✓ Concluir</button><div style="height:8px"></div><button class="btn-sec btn-full" id="c-x">Voltar</button></div>';
+    document.body.appendChild(m);
+    m.querySelector('#c-x').onclick = function () { m.remove(); };
+    m.querySelector('#c-ok').onclick = function () {
+      it.series.forEach(function (s) { if (preenchida(ex, s)) s.feita = true; });
+      it.concluido = true; salvarRascunho(r); m.remove(); telaSessao(r);
+      var prox = $app.querySelector('.card.ex:not(.feito)'); if (prox) prox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  }
+
   function telaSessao(r) {
     var p = estado.planos.find(function (x) { return x.id === r.planoId; }) || { letra: '?' };
     var tot = 0, feitas = 0; r.itens.forEach(function (it) { it.series.forEach(function (s) { tot++; if (s.feita) feitas++; }); });
@@ -131,17 +189,31 @@
       '<div class="n">' + feitas + '/' + tot + ' séries · ' + TR.fmt(TR.m.tonelagem(parcial, estado.exMap) / 1000, 1) + ' t</div></div><div class="barra" style="margin-top:8px"><i style="width:' + (tot ? feitas / tot * 100 : 0) + '%"></i></div></div>';
     r.itens.forEach(function (it, i) {
       var ex = estado.exMap[it.exercicioId] || {}, iso = ex.tipo === 'tempo';
-      var u = TR.m.ultimaVez(estado.sessoes, it.exercicioId, r.data);
-      h += '<div class="card ex"><div class="t3 peq">' + TR.esc(grupoEx(it.exercicioId)) + ' · ' + TR.esc(it.alvo || '') + '</div><h3>' + TR.esc(nomeEx(it.exercicioId)) + '</h3>' +
-        (u ? '<div class="t2 peq">Última vez · ' + TR.diaLongo(u.data) + ': <span class="n">' + u.series.map(function (s) { return iso ? (s.seg || '–') + 's' : TR.fmt(s.carga) + '×' + s.reps; }).join(' · ') + '</span></div>' : '');
+      var u = TR.m.ultimaVez(estado.sessoes, it.exercicioId, r.data), efU = u ? efetivas(u.series) : [];
+      var topo = '<div class="t3 peq">' + TR.esc(grupoEx(it.exercicioId)) + ' · ' + TR.esc(it.alvo || '') + '</div><h3>' + TR.esc(nomeEx(it.exercicioId)) + '</h3>';
+      if (it.concluido) {
+        // Exercício concluído: cartão recolhido com o resumo e a variação de volume contra a última vez.
+        var a = statsEx(it.exercicioId, it.series), b = u ? statsEx(it.exercicioId, u.series) : null;
+        h += '<div class="card ex feito"><div class="linha"><div>' + topo + '<div class="t2 peq"><span class="n">' + a.ef.map(function (s) { return fmtSerie(ex, s); }).join(' · ') + '</span></div>' +
+          '<div class="peq" style="margin-top:4px">✓ ' + a.n + ' séries · ' + TR.fmt(a.vol / 1000, 2) + ' t ' + (b && b.n ? TR.delta(a.vol, b.vol, { pct: true }) + ' <span class="t3">vs ' + TR.dia(u.data) + '</span>' : '') + '</div></div>' +
+          '<button class="btn-sec" data-reabrir="' + i + '">Editar</button></div></div>';
+        return;
+      }
+      h += '<div class="card ex">' + topo +
+        (u ? '<div class="t2 peq">Última vez · ' + TR.diaLongo(u.data) + ': <span class="n">' + efU.map(function (s) { return fmtSerie(ex, s); }).join(' · ') + '</span></div>' : '');
+      var k = 0;
       it.series.forEach(function (s, j) {
-        h += '<div class="serie"><span class="num">' + (j + 1) + '</span>' +
+        var aq = !!s.aquecimento, nr = aq ? null : ++k;
+        h += '<div class="serie' + (aq ? ' aq' : '') + '"><span class="num">' + (aq ? 'AQ' : nr) + '</span>' +
           (iso ? '<input inputmode="numeric" data-i="' + i + '" data-j="' + j + '" data-c="seg" value="' + (s.seg != null ? s.seg : '') + '" placeholder="seg" aria-label="Segundos">' + '<span class="t3 peq">segundos</span>'
                : '<input inputmode="decimal" data-i="' + i + '" data-j="' + j + '" data-c="carga" value="' + (s.carga != null ? TR.fmt(s.carga) : '') + '" placeholder="' + ((ex.fator || 1) > 1 ? 'placas' : 'kg') + '" aria-label="Carga">' +
                  '<input inputmode="numeric" data-i="' + i + '" data-j="' + j + '" data-c="reps" value="' + (s.reps != null ? s.reps : '') + '" placeholder="reps" aria-label="Repetições">') +
-          '<button class="chk' + (s.feita ? ' on' : '') + '" data-i="' + i + '" data-j="' + j + '" aria-label="Série feita">✓</button></div>';
+          '<button class="chk' + (s.feita ? ' on' : '') + '" data-i="' + i + '" data-j="' + j + '" aria-label="Série feita">✓</button>' +
+          // Série marcada: diferença para a mesma série da última vez.
+          (s.feita && !aq && u ? '<div class="dser delta">' + difSerie(ex, s, efU[nr - 1]) + (efU[nr - 1] ? ' <span class="t3">vs ' + fmtSerie(ex, efU[nr - 1]) + '</span>' : '') + '</div>' : '') + '</div>';
       });
-      h += '<div class="linha" style="margin-top:6px"><button class="btn-sec" data-add="' + i + '">+ Série</button><label class="t3 peq" style="margin:0"><input type="checkbox" data-aq="' + i + '" style="width:auto;min-height:0"> 1ª é aquecimento</label></div></div>';
+      h += '<div class="linha" style="margin-top:6px"><button class="btn-sec" data-add="' + i + '">+ Série</button><label class="t3 peq" style="margin:0"><input type="checkbox" data-aq="' + i + '" style="width:auto;min-height:0"> 1ª é aquecimento</label></div>' +
+        '<button class="btn-acao btn-full" data-concluir="' + i + '" style="margin-top:10px">✓ Concluir exercício</button></div>';
     });
     h += '<button class="btn-acao btn-full" id="b-fim">Finalizar treino</button><div style="height:8px"></div><button class="btn-perigo btn-full" id="b-desc">Descartar treino</button>';
     $app.innerHTML = h;
@@ -154,9 +226,11 @@
     $app.querySelectorAll('[data-add]').forEach(function (el) {
       el.onclick = function () { var l = r.itens[el.dataset.add].series, ult = l[l.length - 1] || {}; l.push({ carga: ult.carga, reps: ult.reps, feita: false }); salvarRascunho(r); telaSessao(r); };
     });
+    $app.querySelectorAll('[data-concluir]').forEach(function (el) { el.onclick = function () { concluirExercicio(r, +el.dataset.concluir); }; });
+    $app.querySelectorAll('[data-reabrir]').forEach(function (el) { el.onclick = function () { r.itens[el.dataset.reabrir].concluido = false; salvarRascunho(r); telaSessao(r); }; });
     $app.querySelectorAll('[data-aq]').forEach(function (el) {
       var s0 = r.itens[el.dataset.aq].series[0]; el.checked = !!(s0 && s0.aquecimento);
-      el.onchange = function () { if (s0) { s0.aquecimento = el.checked; salvarRascunho(r); } };
+      el.onchange = function () { if (s0) { s0.aquecimento = el.checked; salvarRascunho(r); telaSessao(r); } };
     });
     document.getElementById('b-desc').onclick = function () { if (confirm('Descartar o treino em andamento?')) { localStorage.removeItem(RASCUNHO); render(); } };
     document.getElementById('b-fim').onclick = function () { finalizar(r); };

@@ -1,5 +1,12 @@
 # Changelog
 
+## 03/12/2026 · concluir série e variação (v0.1.4)
+- De volta do app antigo: ao marcar uma série, aparece a diferença para a mesma série da última vez
+  (carga primeiro; se a carga é igual, reps), por exemplo "▲ +5 kg vs 25×12".
+- De volta: botão "Concluir exercício" com séries efetivas, carga máxima, volume e melhor e1RM contra a última vez,
+  tabela série a série e aviso de recorde. Ao concluir, o cartão recolhe com o resumo (e "Editar" para reabrir).
+- Aquecimento aparece como "AQ" e fica fora da numeração e da comparação.
+
 ## 03/12/2026 · resumo da importação (v0.1.3)
 - O iPhone tinha recebido um backup antigo (até 12/07/2026, com Treino D). Agora, ao importar, aparece um resumo
   com o período das sessões e a data em que o arquivo foi exportado, para perceber na hora se o arquivo é antigo.
