@@ -1,5 +1,10 @@
 # Changelog
 
+## 03/12/2026 · resumo da importação (v0.1.3)
+- O iPhone tinha recebido um backup antigo (até 12/07/2026, com Treino D). Agora, ao importar, aparece um resumo
+  com o período das sessões e a data em que o arquivo foi exportado, para perceber na hora se o arquivo é antigo.
+- Importar um backup mais novo substitui o plano importado antes (o Treino D antigo não fica sobrando).
+
 ## 03/12/2026 · importar backup no iPhone (v0.1.2)
 - Corrigido: no Safari do iPhone, escolher o .json não fazia nada. O seletor de arquivo agora fica dentro da
   página e sem filtro de tipo (o iOS deixava o backup cinza ou não avisava a escolha), e a leitura usa FileReader.

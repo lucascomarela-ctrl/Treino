@@ -103,7 +103,9 @@
     }).then(function (r) {
       return recarregar().then(function () {
         estado.aba = 'historico'; render();
-        toast('Importado: ' + r.sessoes + ' sessões, ' + r.medidas + ' medidas' + (r.planos ? ', ' + r.planos + ' treinos do plano' : '') + '.');
+        // Resumo com o período e a data do backup: deixa claro na hora se o arquivo escolhido é antigo.
+        alert('Backup importado.\n\n' + r.sessoes + ' sessões' + (r.de ? ', de ' + TR.dia(r.de) + '/' + r.de.slice(0, 4) + ' a ' + TR.dia(r.ate) + '/' + r.ate.slice(0, 4) : '') + '\n' + r.medidas + ' medidas' + (r.planos ? '\n' + r.planos + ' treinos do plano' : '') +
+          (r.exportadoEm ? '\n\nArquivo exportado em ' + new Date(r.exportadoEm).toLocaleString('pt-BR') + '.' : ''));
       });
     }).catch(function (e) { alert('Não consegui importar.\n\n' + (e && e.message || e)); });
   }
