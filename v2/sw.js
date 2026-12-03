@@ -1,5 +1,5 @@
 /* Service worker: abre offline. Subir a versão a cada publicação que mude arquivos. */
-var VERSAO = 'treino-v0.1.2';
+var VERSAO = 'treino-v0.1.3';
 var ARQUIVOS = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icone.svg',
   'js/util.js', 'js/db.js', 'js/metricas.js', 'js/gamificacao.js', 'js/ia.js', 'js/saude.js', 'js/demo.js', 'js/app.js'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSAO).then(function (c) { return c.addAll(ARQUIVOS); })); self.skipWaiting(); });

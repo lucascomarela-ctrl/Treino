@@ -135,8 +135,16 @@
           return { id: 'ant-med-' + String(m.data).slice(0, 10), data: String(m.data).slice(0, 10), origem: 'importado',
             peso: peso, gorduraPct: gord, massaMagra: magra, perimetria: per };
         });
-        return Promise.all([TR.db.salvarVarios('exercicios', novosEx), TR.db.salvarVarios('planos', planos), TR.db.salvarVarios('sessoes', sessoes), TR.db.salvarVarios('medidas', medidas)])
-          .then(function () { return { sessoes: sessoes.length, medidas: medidas.length, exercicios: novosEx.length, planos: planos.length }; });
+        // O plano do backup substitui o plano importado antes: um backup antigo (com Treino D) não deixa
+        // o "D" sobrando quando depois entra um backup mais novo só com A/B/C.
+        var limparPlanos = !planos.length ? Promise.resolve() : TR.db.todos('planos').then(function (ps) {
+          var novos = {}; planos.forEach(function (p) { novos[p.id] = true; });
+          return Promise.all(ps.filter(function (p) { return p.origem === 'importado' && !novos[p.id]; }).map(function (p) { return TR.db.apagar('planos', p.id); }));
+        });
+        var datas = sessoes.map(function (s) { return s.data; }).sort();
+        return limparPlanos.then(function () {
+          return Promise.all([TR.db.salvarVarios('exercicios', novosEx), TR.db.salvarVarios('planos', planos), TR.db.salvarVarios('sessoes', sessoes), TR.db.salvarVarios('medidas', medidas)]);
+        }).then(function () { return { sessoes: sessoes.length, medidas: medidas.length, exercicios: novosEx.length, planos: planos.length, de: datas[0], ate: datas[datas.length - 1], exportadoEm: j.exportedAt || null }; });
       });
     }
   };
