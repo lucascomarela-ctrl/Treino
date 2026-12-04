@@ -1,5 +1,11 @@
 # Changelog
 
+## 04/12/2026 · busca automática do Apple Saúde (em teste em /Treino/teste-saude/)
+- Servidor: `POST /saude` recebe o envio do Atalho do iPhone (listas paralelas por tipo, ver `docs/ATALHO-SAUDE.md`)
+  e guarda as amostras na tabela `amostras`; `GET /saude` passou a exigir o token; `GET /saude/ultimo` mostra o último envio.
+- Workflow: o job do Worker cria o banco D1 na primeira vez, aplica o schema, publica e grava a senha `TOKEN_SAUDE`.
+- App (teste): *Busca automática do iPhone* na tela Saúde (endereço + senha). Busca sozinho ao abrir e ao voltar para o app.
+
 ## 04/12/2026 · Apple Saúde (em teste em /Treino/teste-saude/)
 - Nova tela **Saúde** (tile na tela Início): importa o `exportar.zip` do app Saúde e mostra sono com fases,
   horário de dormir e acordar, gasto calórico ativo e em repouso, meta de movimento, passos, minutos de exercício,

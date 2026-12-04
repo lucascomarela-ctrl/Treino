@@ -1,7 +1,6 @@
 # Integrações: Apple Saúde / Fitness e bioimpedância
 
-> **Futuro.** O app atual ainda não usa nada disto. É o plano para quando a integração for pedida;
-> as telas citadas (Ajustes, Corpo) são as do `rascunho-v2/`.
+> Apple Saúde: em andamento (04/12/2026), ver ATALHO-SAUDE.md. Bioimpedância por foto: futuro.
 
 ## O que vem de onde
 
@@ -19,38 +18,8 @@
 **Balança:** confira no app dela (Zepp Life, Renpho, Fitdays, Omron, Withings…) a opção
 "Conectar ao Apple Saúde" e libere Peso, Percentual de gordura, Massa magra e IMC.
 
-## Montar o Atalho "Treino · enviar" (uma vez, no iPhone)
-
-1. Ajustes do app Treino → copie a **URL do Worker** e o **token** (o token é gerado no Worker, ver abaixo).
-2. App **Atalhos** → novo atalho com as ações:
-   - *Encontrar amostras de saúde* — Tipo: Peso · Data: últimos 2 dias · Ordenar: data. Repetir para
-     Percentual de gordura corporal, Massa corporal magra, Frequência cardíaca em repouso,
-     Variabilidade da frequência cardíaca, VO₂ máx., Passos, Energia ativa.
-   - *Encontrar treinos* (iOS 17+) — últimos 2 dias. **Suposição a confirmar no primeiro teste:** se a
-     ação não aparecer na sua versão do iOS, usar o app *Health Auto Export* (exporta treinos por REST; plano pago
-     de poucos dólares) apontando para o mesmo endpoint `/saude`.
-   - *Dicionário* juntando tudo no formato abaixo → *Obter conteúdo do URL*: POST para `<worker>/saude`,
-     cabeçalho `Authorization: Bearer <token>`, corpo JSON = o dicionário.
-3. **Automação** → Hora do dia (22:00) → Executar imediatamente → atalho "Treino · enviar".
-   Rode também à mão depois de pesar na balança, se quiser ver na hora.
-
-Formato aceito pelo `/saude` (cada lista pode vir vazia):
-
-```json
-{
-  "peso":        [{"data": "2026-12-02T07:10:00-03:00", "valor": 78.4}],
-  "gorduraPct":  [{"data": "...", "valor": 21.0}],
-  "massaMagra":  [{"data": "...", "valor": 61.9}],
-  "fcRepouso":   [{"data": "...", "valor": 58}],
-  "vfc":         [{"data": "...", "valor": 46}],
-  "vo2max":      [{"data": "...", "valor": 41.2}],
-  "passos":      [{"data": "2026-12-02", "valor": 9120}],
-  "energiaAtiva":[{"data": "2026-12-02", "valor": 640}],
-  "treinos":     [{"inicio": "...", "fim": "...", "tipo": "Fortalecimento muscular", "kcal": 310, "fcMedia": 118}]
-}
-```
-
-O Worker aceita o número com vírgula também (o Atalhos em português às vezes manda "78,4").
+## Montar o Atalho
+Passo a passo atualizado em [ATALHO-SAUDE.md](ATALHO-SAUDE.md) (04/12/2026). O formato antigo abaixo não vale mais.
 
 ## Segredos do Worker (Cloudflare → Settings → Variables, como *secret*)
 - `TOKEN_SAUDE` — uma frase aleatória longa; é o que o Atalho manda no cabeçalho. Quem tiver o token grava dados.

@@ -22,14 +22,32 @@ jobs:
       - id: pub
         uses: actions/deploy-pages@v4
 
+  # Servidor (Cloudflare Worker + banco D1). Só roda com a variável PUBLICAR_WORKER = sim.
+  # Na primeira vez cria o banco "treino", aplica o schema, grava a senha do Atalho e publica.
   worker:
     runs-on: ubuntu-latest
     if: ${{ vars.PUBLICAR_WORKER == 'sim' }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TOKEN_SAUDE: ${{ secrets.TOKEN_SAUDE }}
+    defaults: { run: { working-directory: worker } }
     steps:
       - uses: actions/checkout@v4
-      - uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: worker
-          command: deploy
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Banco D1 (cria se não existir)
+        run: |
+          W="npx --yes wrangler@4"
+          ID=$($W d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="treino");console.log(d?d.uuid:"")})')
+          if [ -z "$ID" ]; then
+            $W d1 create treino
+            ID=$($W d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);console.log(l.find(x=>x.name==="treino").uuid)})')
+          fi
+          sed -i "s/PREENCHER_AO_CRIAR/$ID/" wrangler.toml
+          $W d1 execute treino --remote --file=schema.sql --yes
+      - name: Publicar
+        run: npx --yes wrangler@4 deploy
+      - name: Senha do Atalho (TOKEN_SAUDE)
+        run: |
+          if [ -n "$TOKEN_SAUDE" ]; then printf "%s" "$TOKEN_SAUDE" | npx --yes wrangler@4 secret put TOKEN_SAUDE; else echo "Sem TOKEN_SAUDE nos segredos do GitHub"; fi

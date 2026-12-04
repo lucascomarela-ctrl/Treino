@@ -1,7 +1,8 @@
 /*
  * Treino — Cloudflare Worker.
- *  POST /saude   (Authorization: Bearer TOKEN_SAUDE)  ← Atalho do iPhone grava os dados do Apple Saúde no D1
- *  GET  /saude?desde=AAAA-MM-DD                       → o app busca o que chegou
+ *  POST /saude         (Authorization: Bearer TOKEN_SAUDE)  ← Atalho do iPhone grava as amostras do Apple Saúde no D1
+ *  GET  /saude?desde=   (mesmo token)                        → o app busca as amostras
+ *  GET  /saude/ultimo   (mesmo token)                        → último envio cru, para conferir o Atalho
  *  POST /laudo   {imagem: base64 jpeg}                → Claude Haiku 5.5 lê o laudo de bioimpedância
  *  GET  /        → saúde do serviço
  * Segredos: TOKEN_SAUDE, ANTHROPIC_API_KEY. Banco: D1 ligado como DB (ver wrangler.toml e schema.sql).
@@ -9,7 +10,6 @@
 const MODELO = 'claude-haiku-5-5';
 const ORIGENS = ['https://lucascomarela-ctrl.github.io', 'http://localhost', 'null']; // GitHub Pages do app
 
-const LISTAS = ['peso', 'gorduraPct', 'massaMagra', 'fcRepouso', 'vfc', 'vo2max', 'passos', 'energiaAtiva', 'sono'];
 
 function cors(req) {
   const o = req.headers.get('Origin') || 'null';
@@ -33,38 +33,71 @@ function num(v) {
   return isFinite(n) ? n : null;
 }
 
-async function receberSaude(req, env) {
+/* ---------- Apple Saúde pelo Atalho do iPhone ----------
+   O Atalho manda, para cada dado, listas paralelas (uma linha por amostra):
+     <chave>_inicio, <chave>_fim, <chave>_valor, <chave>_fonte  (texto com quebras de linha ou lista JSON)
+   Chaves: passos, kcalAtiva, kcalRepouso, exercicioMin, km (agrupadas por dia no Atalho),
+           fcRepouso, vfc, vo2max, peso, gorduraPct, massaMagra, sono,
+           treinos (extras: treinos_tipo, treinos_kcal, treinos_duracao, treinos_fcMedia).
+   Cada amostra vira uma linha em `amostras` (id = chave|início|fonte|valor do sono), sem duplicar. */
+const CHAVES = ['passos', 'kcalAtiva', 'kcalRepouso', 'exercicioMin', 'km', 'fcRepouso', 'vfc', 'vo2max', 'peso', 'gorduraPct', 'massaMagra', 'sono', 'treinos'];
+const lista = (v) => {
+  if (v == null) return [];
+  if (Array.isArray(v)) return v.map((x) => (x == null ? '' : String(x).trim()));
+  return String(v).split(/\r?\n/).map((x) => x.trim());
+};
+async function autorizado(req, env) {
   const auth = req.headers.get('Authorization') || '';
-  if (!env.TOKEN_SAUDE || auth !== 'Bearer ' + env.TOKEN_SAUDE) return json(req, { erro: 'não autorizado' }, 401);
-  const corpo = await req.json();
-  const linhas = [];
-  for (const tipo of LISTAS) {
-    for (const r of corpo[tipo] || []) {
-      const valor = num(r.valor);
-      if (valor == null || !r.data) continue;
-      const dia = String(r.data).slice(0, 10);
-      linhas.push({ id: `${tipo}-${dia}`, tipo, data: dia, valor, detalhe: null });
-    }
-  }
-  for (const t of corpo.treinos || []) {
-    if (!t.inicio) continue;
-    const min = t.fim ? Math.round((new Date(t.fim) - new Date(t.inicio)) / 60000) : num(t.minutos);
-    linhas.push({ id: `treinoWatch-${t.inicio}`, tipo: 'treinoWatch', data: String(t.inicio).slice(0, 16), valor: min,
-      detalhe: JSON.stringify({ tipo: t.tipo || null, kcal: num(t.kcal), fcMedia: num(t.fcMedia) }) });
-  }
-  const agora = new Date().toISOString();
-  const stmt = env.DB.prepare(
-    'INSERT INTO saude (id, tipo, data, valor, detalhe, recebidoEm) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ' +
-    'ON CONFLICT(id) DO UPDATE SET valor = excluded.valor, detalhe = excluded.detalhe, recebidoEm = excluded.recebidoEm'
-  );
-  if (linhas.length) await env.DB.batch(linhas.map((l) => stmt.bind(l.id, l.tipo, l.data, l.valor, l.detalhe, agora)));
-  return json(req, { ok: true, gravados: linhas.length });
+  return !!env.TOKEN_SAUDE && auth === 'Bearer ' + env.TOKEN_SAUDE;
 }
-
+async function receberSaude(req, env) {
+  if (!(await autorizado(req, env))) return json(req, { erro: 'não autorizado' }, 401);
+  const texto = await req.text();
+  let corpo;
+  try { corpo = JSON.parse(texto); } catch { return json(req, { erro: 'corpo não é JSON' }, 400); }
+  const agora = new Date().toISOString();
+  // guarda o último envio cru (ajuda a conferir o Atalho na primeira vez)
+  await env.DB.prepare('INSERT INTO bruto (id, corpo, recebidoEm) VALUES (1, ?1, ?2) ON CONFLICT(id) DO UPDATE SET corpo = excluded.corpo, recebidoEm = excluded.recebidoEm')
+    .bind(texto.slice(0, 200000), agora).run();
+  const linhas = [];
+  const contagem = {};
+  for (const k of CHAVES) {
+    const ini = lista(corpo[k + '_inicio']);
+    if (!ini.length) continue;
+    const fim = lista(corpo[k + '_fim']), val = lista(corpo[k + '_valor']), fon = lista(corpo[k + '_fonte']);
+    const extra = {};
+    for (const x of ['tipo', 'kcal', 'duracao', 'fcMedia', 'km']) { const l = lista(corpo[k + '_' + x]); if (l.length) extra[x] = l; }
+    ini.forEach((i, n) => {
+      if (!i) return;
+      const ex = {};
+      for (const x in extra) if (extra[x][n]) ex[x] = extra[x][n];
+      const valor = val[n] || '';
+      if (!valor && k !== 'treinos') return;
+      const fonte = fon[n] || '';
+      const id = [k, i, fonte, k === 'sono' ? valor : ''].join('|');
+      linhas.push([id, k, i, fim[n] || '', valor, fonte, Object.keys(ex).length ? JSON.stringify(ex) : null, agora]);
+      contagem[k] = (contagem[k] || 0) + 1;
+    });
+  }
+  const stmt = env.DB.prepare(
+    'INSERT INTO amostras (id, tipo, inicio, fim, valor, fonte, extra, recebidoEm) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ' +
+    'ON CONFLICT(id) DO UPDATE SET fim = excluded.fim, valor = excluded.valor, extra = excluded.extra, recebidoEm = excluded.recebidoEm'
+  );
+  for (let i = 0; i < linhas.length; i += 50) await env.DB.batch(linhas.slice(i, i + 50).map((l) => stmt.bind(...l)));
+  return json(req, { ok: true, gravados: linhas.length, porTipo: contagem });
+}
+// O app pede as amostras dos dias a partir de `desde` (AAAA-MM-DD). Também pede token: é dado de saúde.
 async function enviarSaude(req, env, url) {
+  if (!(await autorizado(req, env))) return json(req, { erro: 'não autorizado' }, 401);
   const desde = url.searchParams.get('desde') || '2000-01-01';
-  const { results } = await env.DB.prepare('SELECT tipo, data, valor, detalhe FROM saude WHERE recebidoEm >= ?1 OR data >= ?1 ORDER BY data').bind(desde).all();
-  return json(req, { registros: results.map((r) => ({ ...r, detalhe: r.detalhe ? JSON.parse(r.detalhe) : null })) });
+  const { results } = await env.DB.prepare('SELECT tipo, inicio, fim, valor, fonte, extra FROM amostras WHERE inicio >= ?1 ORDER BY inicio').bind(desde).all();
+  const ult = await env.DB.prepare('SELECT MAX(recebidoEm) AS m FROM amostras').first();
+  return json(req, { ultimoEnvio: ult ? ult.m : null, amostras: results.map((r) => ({ ...r, extra: r.extra ? JSON.parse(r.extra) : null })) });
+}
+async function ultimoEnvio(req, env) {
+  if (!(await autorizado(req, env))) return json(req, { erro: 'não autorizado' }, 401);
+  const r = await env.DB.prepare('SELECT corpo, recebidoEm FROM bruto WHERE id = 1').first();
+  return new Response(r ? `recebido em ${r.recebidoEm}\n\n${r.corpo}` : 'nada recebido ainda', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...cors(req) } });
 }
 
 async function lerLaudo(req, env) {
@@ -102,6 +135,7 @@ export default {
     try {
       if (url.pathname === '/saude' && req.method === 'POST') return await receberSaude(req, env);
       if (url.pathname === '/saude' && req.method === 'GET') return await enviarSaude(req, env, url);
+      if (url.pathname === '/saude/ultimo' && req.method === 'GET') return await ultimoEnvio(req, env);
       if (url.pathname === '/laudo' && req.method === 'POST') return await lerLaudo(req, env);
       if (url.pathname === '/') return json(req, { app: 'treino', ok: true });
       return json(req, { erro: 'rota não encontrada' }, 404);

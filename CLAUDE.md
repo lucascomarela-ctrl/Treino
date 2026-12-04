@@ -43,6 +43,6 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
 
 ## Apple Saúde (04/12/2026)
 - Versão com a tela Saúde em `app/teste-saude/index.html`, aguardando o Lucas aprovar para virar o `app/index.html`.
-- Caminho escolhido: importar o `exportar.zip` do Saúde no app (agora) + Atalho do iPhone grátis para o Worker (envio diário, depende do Worker publicado).
+- Caminho: importar o `exportar.zip` (histórico) + busca automática: Atalho do iPhone grátis → Worker `/saude` → app busca ao abrir. Passo a passo em `docs/ATALHO-SAUDE.md`.
 - fflate 0.8.2 via jsDelivr, carregado só na hora de importar um .zip.
-- Antes de publicar o Worker: o `GET /saude` precisa exigir token (hoje qualquer um leria dados de saúde).
+- `GET /saude` exige token desde 04/12/2026. `/laudo` ainda não exige (sem chave da Anthropic configurada, responde demo).

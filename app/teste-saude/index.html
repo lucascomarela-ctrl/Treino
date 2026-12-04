@@ -2224,6 +2224,28 @@ function LeitorSaude(){
     return{v:1,importadoEm:new Date().toISOString(),de:ks[0]||null,ate:ks[ks.length-1]||null,dias,treinos:lista};
   }
   return{
+    /* amostra vinda do Atalho (pelo servidor): datas ISO 8601, número em português, sono em texto */
+    amostra(ch,ini,fim,valor,fonte,extra){
+      const conv=s=>{const m=/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)(?::(\d\d))?(?:\.\d+)?\s*(Z|[+-]\d\d:?\d\d)?/.exec(String(s||""));if(!m)return null;
+        let off=m[4]||"-03:00";if(off==="Z")off="+00:00";off=off.replace(":","");return `${m[1]} ${m[2]}:${m[3]||"00"} ${off}`};
+      const numBR=v=>{let s=String(v==null?"":v).trim().replace(/[^\d,.\-]/g,"");if(!s)return NaN;
+        if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");return parseFloat(s)};
+      const a=conv(ini),b=conv(fim)||a;if(!a)return;
+      if(ch==="sono"){
+        const t=String(valor||"").toLowerCase();
+        const e=/profund|deep/.test(t)?"AsleepDeep":/rem/.test(t)?"AsleepREM":/n[úu]cleo|core|leve|light/.test(t)?"AsleepCore":/acordad|awake/.test(t)?"Awake":/cama|bed/.test(t)?"InBed":/dorm|asleep|sleep/.test(t)?"AsleepUnspecified":null;
+        if(e)registro({type:"HKCategoryTypeIdentifierSleepAnalysis",value:"HKCategoryValueSleepAnalysis"+e,startDate:a,endDate:b,sourceName:fonte||"Atalho"});return;
+      }
+      if(ch==="treinos"){
+        const x=extra||{}, qi=quando(a), qf=quando(b);if(!qi)return;
+        let min=numBR(x.duracao);if(!isFinite(min))min=qf&&qf.ms>qi.ms?(qf.ms-qi.ms)/60000:null;else if(min>600)min/=60;
+        const kc=numBR(x.kcal), fc=numBR(x.fcMedia), km=numBR(x.km);
+        treinos.push({inicio:qi.txt,ms:qi.ms,min:min!=null?Math.round(min):null,tipo:tipoTreinoTexto(x.tipo),kcal:isFinite(kc)?kc:null,km:isFinite(km)?km:null,fcMedia:isFinite(fc)?fc:null,fcMax:null,fonte:fonte||"Atalho"});return;
+      }
+      const tipo=Object.keys(Q).find(k=>Q[k]===ch);if(!tipo)return;
+      const v=numBR(valor);if(!isFinite(v))return;
+      registro({type:"HKQuantityTypeIdentifier"+tipo,value:String(v),unit:ch==="km"?"km":ch==="peso"||ch==="massaMagra"?"kg":"",startDate:a,endDate:b,sourceName:fonte||"Atalho"});
+    },
     texto(t){buf+=t;if(buf.length>262144)processa(false)},
     fim(){processa(true);if(atual){treinos.push(atual);atual=null}return resultado()},
     get tags(){return n}
@@ -2325,7 +2347,8 @@ function vSaude(){
     <div class="sub" style="line-height:1.5">O arquivo é lido aqui mesmo no iPhone. Nada é enviado para a internet; o app guarda só o resumo de cada dia.</div>`;
   if(!SAU)return `${voltar}<h1>Saúde</h1><div class="sub">Sono, gasto calórico, passos e treinos do Apple Watch</div>
     <div class="card"><div class="acao"><span class="ic">${ic("heart",20)}</span><div class="tx"><b>Trazer os dados do Apple Saúde</b><small>Funciona com o arquivo que o próprio Saúde exporta.</small></div></div>
-    ${passos}<button class="btn-p btn-w" style="min-height:52px;margin-top:14px" onclick="document.getElementById('fileSaude').click()">Escolher arquivo</button></div>${entrada}`;
+    ${passos}<button class="btn-p btn-w" style="min-height:52px;margin-top:14px" onclick="document.getElementById('fileSaude').click()">Escolher arquivo</button>
+    <button class="btn-g btn-w" style="min-height:48px;margin-top:8px" onclick="configurarSaude()">Configurar busca automática</button></div>${entrada}`;
   const P=UI.saudePer||30, fim=SAU.ate||todayISO();
   const dias=[];for(let i=P-1;i>=0;i--){const iso=isoD(ts(fim)-i*DAY);dias.push(Object.assign({dia:iso},SAU.dias[iso]||{}))}
   const ds=dias.map(d=>Object.assign({dia:d.dia},d.sono||{}));
@@ -2342,7 +2365,9 @@ function vSaude(){
   const ini=dias[0].dia, tr=(SAU.treinos||[]).filter(t=>t.inicio.slice(0,10)>=ini&&t.inicio.slice(0,10)<=fim).sort((a,b)=>b.inicio.localeCompare(a.inicio));
   const trMin=tr.reduce((a,t)=>a+(t.min||0),0), trKcal=tr.reduce((a,t)=>a+(t.kcal||0),0);
   const linha=(k,cor,fmt)=>{const pts=dias.map((d,i)=>[i,d[k]]).filter(p=>p[1]!=null);return pts.length>1?chart({xs:dias.map(d=>d.dia),xLabels:dias.map(d=>brDate(d.dia).slice(0,5)),yFmt:fmt||(v=>Math.round(v)),series:[{pts,color:cor,dots:P<=30}],h:150}):""};
-  let h=`${voltar}<h1>Saúde</h1><div class="sub">Do Apple Saúde · dados até ${brDate(fim)} · importado em ${brDate(isoD(Date.parse(SAU.importadoEm)))}</div>
+  let h=`${voltar}<h1>Saúde</h1><div class="sub">Do Apple Saúde · dados até ${brDate(fim)}${SAU.importadoEm?` · arquivo importado em ${brDate(isoD(Date.parse(SAU.importadoEm)))}`:""}</div>
+  ${statusBuscaSaude()}
+
   <div class="chips" style="margin-top:12px">${[[7,"7 dias"],[30,"30 dias"],[90,"90 dias"],[365,"1 ano"]].map(([v,l])=>`<button class="chip ${P===v?"on":""}" onclick="UI.saudePer=${v};render()">${l}</button>`).join("")}</div>
 
   <div class="card"><div class="ch"><b class="stit">${ic("moon",17)}Sono</b><span class="tag">${comSono.length} noite${comSono.length===1?"":"s"} com registro</span></div>
@@ -2379,6 +2404,10 @@ function vSaude(){
 
   <span class="secl">Dados</span>
   <div class="card" style="padding:2px 16px">
+    <button class="lrow" onclick="configurarSaude()"><span class="ic">${ic("rep",20)}</span>
+      <span class="tx"><b>Busca automática do iPhone</b><small>${SAUCFG.url&&SAUCFG.token?"Ligada · o app busca sozinho ao abrir":"Desligada · precisa do Atalho e do servidor"}</small></span>${ic("chevR",18)}</button>
+    ${SAUCFG.url&&SAUCFG.token?`<button class="lrow" onclick="buscarSaudeAgora()"><span class="ic">${ic("down",20)}</span>
+      <span class="tx"><b>Buscar agora</b><small>Traz o que o Atalho enviou desde a última vez</small></span>${ic("chevR",18)}</button>`:""}
     <button class="lrow" onclick="document.getElementById('fileSaude').click()"><span class="ic">${ic("upl",20)}</span>
       <span class="tx"><b>Atualizar com um arquivo novo</b><small>Exporte de novo no Saúde e escolha o exportar.zip</small></span>${ic("chevR",18)}</button>
     <button class="lrow" onclick="comoExportarSaude()"><span class="ic">${ic("alert",20)}</span>
@@ -2397,6 +2426,72 @@ function carregarFflate(){
   if(window.fflate)return Promise.resolve();
   return new Promise((ok,falha)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js";
     s.onload=()=>window.fflate?ok():falha(new Error("fflate"));s.onerror=()=>falha(new Error("sem internet para abrir o .zip"));document.head.appendChild(s)});
+}
+/* nome do tipo de treino que o Atalho manda em português -> chave usada na tela */
+function tipoTreinoTexto(t){
+  const s=String(t||"").toLowerCase();
+  if(/for[çc]a tradicional|muscula|strength/.test(s))return /funcional|functional/.test(s)?"FunctionalStrengthTraining":"TraditionalStrengthTraining";
+  const m=[[/funcional/,"FunctionalStrengthTraining"],[/core/,"CoreTraining"],[/hiit|alta intensidade/,"HighIntensityIntervalTraining"],[/corrida|running/,"Running"],
+    [/caminhada|walking/,"Walking"],[/trilha|hiking/,"Hiking"],[/ciclismo|bike|cycling/,"Cycling"],[/nata[çc][ãa]o|swim/,"Swimming"],[/el[íi]ptic/,"Elliptical"],
+    [/escada|stair/,"StairClimbing"],[/remo|rowing/,"Rowing"],[/yoga|ioga/,"Yoga"],[/pilates/,"Pilates"],[/alongamento|flexib/,"Flexibility"],
+    [/cardio misto|mixed/,"MixedCardio"],[/desaquec|cooldown/,"Cooldown"],[/futebol|soccer/,"Soccer"],[/t[êe]nis/,"Tennis"],[/dan[çc]a/,"Dance"]];
+  for(const [re,k] of m)if(re.test(s))return k;
+  return t?String(t):"Other";
+}
+/* ---------- busca automática: o Atalho do iPhone envia ao servidor; o app busca de lá ---------- */
+const SAUDE_CFG_KEY="treino-saude-cfg-v1";
+let SAUCFG={};try{SAUCFG=JSON.parse(localStorage.getItem(SAUDE_CFG_KEY)||"{}")||{}}catch(e){}
+const gravarCfgSaude=()=>{try{localStorage.setItem(SAUDE_CFG_KEY,JSON.stringify(SAUCFG))}catch(e){}};
+let buscandoSaude=false;
+async function buscarSaude(forcar){
+  if(!SAUCFG.url||!SAUCFG.token||buscandoSaude)return null;
+  if(!forcar&&SAUCFG.ultimaBusca&&Date.now()-SAUCFG.ultimaBusca<15*60000)return null;
+  buscandoSaude=true;
+  try{
+    const desde=SAUCFG.ultimaBusca?isoD(Date.now()-10*DAY):"2000-01-01";
+    const r=await fetch(SAUCFG.url.replace(/\/+$/,"")+"/saude?desde="+desde,{headers:{Authorization:"Bearer "+SAUCFG.token}});
+    if(r.status===401)throw new Error("senha recusada pelo servidor");
+    if(!r.ok)throw new Error("servidor respondeu "+r.status);
+    const j=await r.json(), am=j.amostras||[];
+    const L=LeitorSaude();
+    for(const a of am)L.amostra(a.tipo,a.inicio,a.fim,a.valor,a.fonte,a.extra);
+    const novo=L.fim();
+    if(!SAU)SAU={v:1,importadoEm:null,dias:{},treinos:[]};
+    for(const d in novo.dias){const o=SAU.dias[d]||{},n=novo.dias[d];if(n.sono&&o.sono&&o.sono.total>n.sono.total)delete n.sono;SAU.dias[d]=Object.assign(o,n)}
+    const vistos=new Set(SAU.treinos.map(t=>t.inicio.slice(0,15)));
+    for(const t of novo.treinos)if(!vistos.has(t.inicio.slice(0,15)))SAU.treinos.push(t);
+    const ks=Object.keys(SAU.dias).sort();SAU.de=ks[0]||null;SAU.ate=ks[ks.length-1]||null;
+    SAU.ultimoEnvio=j.ultimoEnvio||SAU.ultimoEnvio||null;
+    salvarSaude();
+    SAUCFG.ultimaBusca=Date.now();SAUCFG.erro=null;gravarCfgSaude();
+    registrarUso("saude_busca_ok",{amostras:am.length});
+    return {amostras:am.length};
+  }catch(e){SAUCFG.erro=String(e&&e.message||e);gravarCfgSaude();registrarUso("saude_busca_erro",SAUCFG.erro.slice(0,100));throw e}
+  finally{buscandoSaude=false}
+}
+window.buscarSaudeAgora=async()=>{
+  flash("Buscando dados do Saúde…");
+  try{const r=await buscarSaude(true);flash(r&&r.amostras?`Saúde atualizado ✓ (${r.amostras} registros)`:"Nada novo no servidor ainda");render()}
+  catch(e){flash("Não consegui buscar: "+(e.message||e))}
+};
+window.configurarSaude=()=>openModal(`<h2>Busca automática</h2>
+  <div class="sub" style="line-height:1.5">O Atalho do iPhone envia os dados do Saúde para o servidor do Treino, e o app busca de lá sozinho sempre que você abre.</div>
+  <label class="sub" style="display:block;margin-top:12px">Endereço do servidor</label>
+  <input id="cfgUrl" type="url" oninput="window.__cfgU=this.value" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://treino.xxxx.workers.dev" value="${esc(SAUCFG.url||"")}">
+  <label class="sub" style="display:block;margin-top:10px">Senha do Atalho</label>
+  <input id="cfgTok" type="text" oninput="window.__cfgT=this.value" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(SAUCFG.token||"")}">`,
+  [{label:"Cancelar",cls:"btn-g",esc:true},{label:"Salvar e buscar",cls:"btn-p",fn:()=>{
+    SAUCFG.url=String(window.__cfgU??SAUCFG.url??"").trim();SAUCFG.token=String(window.__cfgT??SAUCFG.token??"").trim();window.__cfgU=window.__cfgT=undefined;
+    SAUCFG.ultimaBusca=null;gravarCfgSaude();buscarSaudeAgora()}}]);
+/* ao abrir o app e ao voltar para ele: busca em silêncio (no máximo a cada 15 min) */
+function buscaSilenciosaSaude(){buscarSaude(false).then(r=>{if(r&&r.amostras&&(TAB==="saude"||TAB==="inicio"))render()}).catch(()=>{})}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")buscaSilenciosaSaude()});
+function statusBuscaSaude(){
+  if(!SAUCFG.url||!SAUCFG.token)return "";
+  const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
+  const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
+  const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(SAU.ultimoEnvio.slice(0,10)).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env}`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
@@ -2456,6 +2551,7 @@ if(!UI_REC)TAB=RASC_REC?"treino":"inicio";
 USO.aberturas++;registrarUso("app_aberto",{aba:TAB,retomou:UI_REC,rascunho:RASC_REC});
 window.render=render;window.UI=UI;window.importFile=importFile;window.enviarParaClaude=enviarParaClaude;window.download=download;window.exportPayload=exportPayload;window.todayISO=todayISO;window.normNome=normNome;window.closeModal=closeModal;window.esc=esc;
 render();
+setTimeout(buscaSilenciosaSaude,800);
 if(RASC_REC)flash("Treino em andamento recuperado ✓");
 
 /* digitação, marcação e qualquer alteração gravam o rascunho na hora */

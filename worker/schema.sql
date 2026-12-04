@@ -18,3 +18,17 @@ CREATE TABLE IF NOT EXISTS espelho (
   atualizadoEm TEXT NOT NULL,
   PRIMARY KEY (store, id)
 );
+
+-- 04/12/2026: amostras cruas do Apple Saúde enviadas pelo Atalho do iPhone (o app resume por dia).
+CREATE TABLE IF NOT EXISTS amostras (
+  id         TEXT PRIMARY KEY,   -- tipo|inicio|fonte|valor(só sono)
+  tipo       TEXT NOT NULL,      -- passos, kcalAtiva, kcalRepouso, exercicioMin, km, fcRepouso, vfc, vo2max, peso, gorduraPct, massaMagra, sono, treinos
+  inicio     TEXT NOT NULL,      -- ISO 8601 do Atalho (ex.: 2026-12-04T07:00:00-03:00)
+  fim        TEXT,
+  valor      TEXT,               -- como veio (pode ter vírgula; sono vem como texto: Núcleo, Profundo, REM...)
+  fonte      TEXT,
+  extra      TEXT,               -- JSON (treinos: tipo, kcal, duracao, fcMedia)
+  recebidoEm TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_amostras_inicio ON amostras (inicio);
+CREATE TABLE IF NOT EXISTS bruto (id INTEGER PRIMARY KEY, corpo TEXT, recebidoEm TEXT);
