@@ -40,3 +40,9 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
 - Única mudança pedida no app antigo até aqui: arrastar a série para a direita apaga, com "Desfazer" (03/12/2026).
 - Ao mudar `rascunho-v2/app/`, copiar para `app/v2/` e subir a `VERSAO` do `sw.js`.
 - O Lucas trabalha 100% na nuvem: a pasta local Documentos\Treino não é mais a fonte. Nunca subir backup `.json` (repo público).
+
+## Apple Saúde (04/12/2026)
+- Versão com a tela Saúde em `app/teste-saude/index.html`, aguardando o Lucas aprovar para virar o `app/index.html`.
+- Caminho escolhido: importar o `exportar.zip` do Saúde no app (agora) + Atalho do iPhone grátis para o Worker (envio diário, depende do Worker publicado).
+- fflate 0.8.2 via jsDelivr, carregado só na hora de importar um .zip.
+- Antes de publicar o Worker: o `GET /saude` precisa exigir token (hoje qualquer um leria dados de saúde).

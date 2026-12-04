@@ -1,5 +1,15 @@
 # Changelog
 
+## 04/12/2026 · Apple Saúde (em teste em /Treino/teste-saude/)
+- Nova tela **Saúde** (tile na tela Início): importa o `exportar.zip` do app Saúde e mostra sono com fases,
+  horário de dormir e acordar, gasto calórico ativo e em repouso, meta de movimento, passos, minutos de exercício,
+  FC de repouso, VFC, VO₂ máx., peso do Saúde e a lista de treinos do Apple Watch, em 7, 30, 90 dias ou 1 ano.
+- O arquivo é lido no próprio iPhone, em pedaços (aguenta arquivos de GB). Fica guardado só o resumo por dia em
+  `treino-saude-v1`, separado dos treinos. Quando iPhone e Watch medem a mesma coisa, vale a origem com o maior total do dia.
+- Histórico: a sessão aberta mostra o treino do Watch do mesmo dia (duração, kcal, FC média e máxima).
+- Backup exportado passa a levar os dados do Saúde (`saude`); restaurar continua aceitando backups antigos.
+- `app/index.html` (endereço oficial) ainda não mudou: a versão nova está em `app/teste-saude/` para aprovação.
+
 ## 03/12/2026 · app antigo: tela sem tremida e sem faixa preta
 - Refeita a arquitetura de posicionamento: o JS não mede nem mexe mais no layout. O `#shell` fica fixo nas
   quatro bordas da tela (some a faixa preta embaixo das abas, que vinha de uma altura menor que a tela) e,
