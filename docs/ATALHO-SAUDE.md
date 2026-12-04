@@ -35,7 +35,7 @@ Para cada linha da tabela, adicione **Encontrar Amostras de Saúde** com o tipo 
 | Análise do Sono | (nenhum) | Sono | `sono_inicio`, `sono_fim`, `sono_valor`, `sono_fonte` |
 
 No fim, **Obter Conteúdo do URL**:
-- URL: `https://treino.<subdominio>.workers.dev/saude` · Método **POST**
+- URL: `https://treino.lucas-comarela.workers.dev/saude` · Método **POST**
 - Cabeçalho: `Authorization` = `Bearer <senha do Atalho>`
 - Corpo: **JSON**. Cada campo é do tipo *Texto* e recebe a variável com a propriedade certa
   (toque na variável depois de inserir):

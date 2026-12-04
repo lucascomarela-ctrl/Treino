@@ -2441,6 +2441,7 @@ function tipoTreinoTexto(t){
 /* ---------- busca automática: o Atalho do iPhone envia ao servidor; o app busca de lá ---------- */
 const SAUDE_CFG_KEY="treino-saude-cfg-v1";
 let SAUCFG={};try{SAUCFG=JSON.parse(localStorage.getItem(SAUDE_CFG_KEY)||"{}")||{}}catch(e){}
+if(!SAUCFG.url)SAUCFG.url="https://treino.lucas-comarela.workers.dev";
 const gravarCfgSaude=()=>{try{localStorage.setItem(SAUDE_CFG_KEY,JSON.stringify(SAUCFG))}catch(e){}};
 let buscandoSaude=false;
 async function buscarSaude(forcar){
