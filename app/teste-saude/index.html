@@ -2458,7 +2458,9 @@ async function buscarSaude(forcar){
     for(const a of am)L.amostra(a.tipo,a.inicio,a.fim,a.valor,a.fonte,a.extra);
     const novo=L.fim();
     if(!SAU)SAU={v:1,importadoEm:null,dias:{},treinos:[]};
-    for(const d in novo.dias){const o=SAU.dias[d]||{},n=novo.dias[d];if(n.sono&&o.sono&&o.sono.total>n.sono.total)delete n.sono;SAU.dias[d]=Object.assign(o,n)}
+    for(const d in novo.dias){const o=SAU.dias[d]||{},n=novo.dias[d];if(n.sono&&o.sono&&o.sono.total>n.sono.total)delete n.sono;
+      /* totais do dia só crescem: um envio parcial (início ou fim da janela do Atalho) não apaga o total maior */
+      for(const k of ["passos","kcalAtiva","kcalRepouso","exercicioMin","km"])if(o[k]!=null&&n[k]!=null&&o[k]>n[k])n[k]=o[k];SAU.dias[d]=Object.assign(o,n)}
     const vistos=new Set(SAU.treinos.map(t=>t.inicio.slice(0,15)));
     for(const t of novo.treinos)if(!vistos.has(t.inicio.slice(0,15)))SAU.treinos.push(t);
     const ks=Object.keys(SAU.dias).sort();SAU.de=ks[0]||null;SAU.ate=ks[ks.length-1]||null;
