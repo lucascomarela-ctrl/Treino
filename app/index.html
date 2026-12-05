@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Gnosys</title>
 <meta name="apple-mobile-web-app-title" content="Gnosys">
 <meta name="theme-color" content="#0E0F0D">
@@ -120,6 +120,7 @@ svg text{font-family:inherit}
   display:flex;padding:6px 4px max(6px,env(safe-area-inset-bottom))}
 /* com o teclado aberto a nav some: o espaco vertical vale mais que ela */
 body.kb .nav{display:none}
+body.curto .nav{padding-bottom:6px}
 .nav button{flex:1;min-height:0;background:none;border:none;border-radius:0;color:var(--faint);font-size:10.5px;font-weight:500;padding:2px 0 4px;
   display:flex;flex-direction:column;align-items:center;gap:2px}
 .nav .ic{width:50px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center}
@@ -2724,7 +2725,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12m`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12o`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
@@ -2836,16 +2837,20 @@ function sincronizarViewport(){
   const sh=elShell();
   if(sh&&(navigator.standalone||matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches)){
     const alto=window.innerWidth>window.innerHeight?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
-    const de=document.documentElement,bd=document.body;
-    if(!comTeclado&&alto>window.innerHeight+20){for(const e of [de,bd,sh]){e.style.bottom="auto";e.style.height=alto+"px"}}
-    else{for(const e of [de,bd,sh]){e.style.bottom="";e.style.height=""}}
+    /* 05/12/2026 (medido no ícone): a área visível tem 812 de 874 pt e o iOS NÃO desenha nada abaixo dela,
+       então esticar não adianta. A barra de status passou a "black" (a página começa abaixo dela e vai até o fim).
+       Se ainda assim faltar tela (ícone antigo com a barra translúcida), a barra de abas perde o recuo de baixo
+       e fica inteira à vista, em vez de cortada. */
+    for(const e of [document.documentElement,document.body,sh]){e.style.bottom="";e.style.height=""}
+    document.body.classList.toggle("curto",!comTeclado&&alto>window.innerHeight+20&&segTopo()>0);
   }
 }
+var _segTopo=null;function segTopo(){if(_segTopo==null){try{const pr=document.createElement("div");pr.style.cssText="position:fixed;top:0;height:env(safe-area-inset-top);width:1px;visibility:hidden";document.body.appendChild(pr);_segTopo=Math.round(pr.getBoundingClientRect().height);pr.remove()}catch(e){_segTopo=0}}return _segTopo}
 window.sincronizarViewport=sincronizarViewport;
 /* 05/12/2026: registra as medidas da tela no uso (vai para a nuvem) para investigar a faixa do rodapé sem precisar de print */
 setTimeout(()=>{try{const vv=window.visualViewport,sh=elShell(),nv=document.querySelector(".nav");
   USO.tela={iw:innerWidth,ih:innerHeight,vv:vv?Math.round(vv.height):null,sw:screen.width,shh:screen.height,shell:sh?Math.round(sh.getBoundingClientRect().height):null,
-    nav:nv?Math.round(nv.getBoundingClientRect().bottom):null,html:Math.round(document.documentElement.getBoundingClientRect().height),st:!!navigator.standalone,
+    nav:nv?Math.round(nv.getBoundingClientRect().bottom):null,html:Math.round(document.documentElement.getBoundingClientRect().height),st:!!navigator.standalone,segTopo:segTopo(),curto:document.body.classList.contains("curto"),
     dm:matchMedia("(display-mode: standalone)").matches,ios:(navigator.userAgent.match(/OS (\d+[_\d]*)/)||[])[1]||"",em:new Date().toISOString()};gravarUso()}catch(e){}},2500);
 /* teclado fechado e nenhum campo ativo: se a pagina ficou deslocada, volta ao zero */
 function conferirViewport(){

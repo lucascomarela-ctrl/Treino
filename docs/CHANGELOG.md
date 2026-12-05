@@ -145,3 +145,6 @@ O backup não foi para o repositório (é público).
 ## 05/12/2026 (05/12m)
 - Nuvem nunca é sobrescrita: importação e aparelho novo sempre juntam com a nuvem (servidor responde 409 e o app junta); Saúde junta por dia.
 - Senha errada: o cartão volta como "Senha da nuvem errada" com o botão de colar; o colar limpa Bearer, crases e espaços invisíveis.
+
+## 05/12/2026 (05/12o)
+- Rodapé: medido no ícone (área visível 812 de 874 pt; o iOS não desenha abaixo). Barra de status passa a "black" para a página ocupar até o fim; se faltar tela, a barra de abas fica inteira (sem recuo) em vez de cortada.
