@@ -172,6 +172,9 @@ async function receberDados(req, env) {
   if (atual && base !== atual.versao) {
     return json(req, { conflito: true, versao: atual.versao, gravadoEm: atual.gravadoEm, dados: await lerVersao(env, atual) }, 409);
   }
+  return json(req, await gravarVersao(env, atual, d, corpo.aparelho));
+}
+async function gravarVersao(env, atual, d, aparelho) {
   const texto = JSON.stringify(d);
   const nova = (atual ? atual.versao : 0) + 1;
   const agora = new Date().toISOString();
@@ -182,14 +185,88 @@ async function receberDados(req, env) {
   await env.DB.batch([
     ...partes.map((p, i) => ins.bind(nova, i, p)),
     env.DB.prepare('INSERT INTO dados_versoes (versao, partes, gravadoEm, aparelho, resumo) VALUES (?1, ?2, ?3, ?4, ?5)')
-      .bind(nova, partes.length, agora, String(corpo.aparelho || '').slice(0, 80), resumo),
+      .bind(nova, partes.length, agora, String(aparelho || '').slice(0, 80), resumo),
   ]);
   // guarda só as 10 últimas versões
   await env.DB.batch([
     env.DB.prepare('DELETE FROM dados_partes WHERE versao <= ?1').bind(nova - 10),
     env.DB.prepare('DELETE FROM dados_versoes WHERE versao <= ?1').bind(nova - 10),
   ]);
-  return json(req, { ok: true, versao: nova, gravadoEm: agora });
+  return { ok: true, versao: nova, gravadoEm: agora, resumo: JSON.parse(resumo) };
+}
+
+/* ---------- Carga pendente ----------
+   POST /pendente  (sem senha, até 5 MB)  → guarda UM pacote {sessions, measures, plan, saude...} esperando aplicação.
+   POST /pendente/aplicar {hash} (com senha) → confere o SHA-256 do pacote (até 2 h de idade), JUNTA com a versão
+        atual (sessões por id ou dia+treino, medidas por id/data, Saúde por dia) e grava nova versão. Apaga o pacote.
+   Assim uma carga grande entra sem ninguém digitar a senha no navegador: quem aplica é o GitHub Actions. */
+async function sha256(txt) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+async function receberPendente(req, env) {
+  const texto = await req.text();
+  if (texto.length > 5e6) return json(req, { erro: 'grande demais' }, 413);
+  let d;
+  try { d = JSON.parse(texto); } catch { return json(req, { erro: 'corpo não é JSON' }, 400); }
+  if (!d || !Array.isArray(d.sessions)) return json(req, { erro: 'sem sessions' }, 400);
+  const hash = await sha256(texto);
+  const partes = [];
+  for (let i = 0; i < texto.length; i += PEDACO) partes.push(texto.slice(i, i + PEDACO));
+  const ins = env.DB.prepare('INSERT INTO pendente_partes (parte, conteudo) VALUES (?1, ?2)');
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM pendente_partes'),
+    env.DB.prepare('DELETE FROM pendente_meta'),
+    ...partes.map((p, i) => ins.bind(i, p)),
+    env.DB.prepare('INSERT INTO pendente_meta (id, partes, hash, recebidoEm) VALUES (1, ?1, ?2, ?3)').bind(partes.length, hash, new Date().toISOString()),
+  ]);
+  return json(req, { ok: true, hash, sessoes: d.sessions.length, bytes: texto.length });
+}
+function juntar(atual, novo) {
+  const nn = (s) => String(s || '').toLowerCase().trim();
+  const chave = (x) => `${x.data}|${nn(x.treinoNome)}`;
+  const nSets = (x) => (x.exercicios || []).reduce((a, e) => a + ((e.sets || []).length), 0);
+  const res = [], porId = new Map(), porChave = new Map();
+  for (const x of [...(atual.sessions || []), ...(novo.sessions || [])]) {
+    let i = porId.has(x.id) ? porId.get(x.id) : porChave.get(chave(x));
+    if (i === undefined) { i = res.length; res.push(x); } else if (nSets(x) >= nSets(res[i])) res[i] = x;
+    porId.set(x.id, i); porChave.set(chave(x), i);
+  }
+  const mm = new Map();
+  for (const x of [...(atual.measures || []), ...(novo.measures || [])]) mm.set(x.id || x.data, x);
+  const out = { ...novo, ...atual };
+  out.sessions = res.sort((a, b) => String(b.data).localeCompare(String(a.data)));
+  out.measures = [...mm.values()].sort((a, b) => String(b.data).localeCompare(String(a.data)));
+  out.plan = atual.plan || novo.plan || null;
+  out.patches = [...new Set([...(atual.patches || []), ...(novo.patches || [])])];
+  const sa = atual.saude, sn = novo.saude;
+  if (sn && sn.dias) {
+    const s = { ...sn, dias: { ...sn.dias } };
+    if (sa && sa.dias) {
+      for (const k in sa.dias) s.dias[k] = Object.assign({}, sa.dias[k], sn.dias[k] || {});
+      const vis = new Set((sn.treinos || []).map((x) => x.inicio));
+      s.treinos = [...(sn.treinos || []), ...(sa.treinos || []).filter((x) => !vis.has(x.inicio))].sort((a, b) => a.inicio.localeCompare(b.inicio));
+    }
+    const ks = Object.keys(s.dias).sort(); s.de = ks[0]; s.ate = ks[ks.length - 1];
+    out.saude = s;
+  }
+  return out;
+}
+async function aplicarPendente(req, env) {
+  if (!(await autorizado(req, env))) return json(req, { erro: 'não autorizado' }, 401);
+  const { hash } = await req.json().catch(() => ({}));
+  const meta = await env.DB.prepare('SELECT partes, hash, recebidoEm FROM pendente_meta WHERE id = 1').first();
+  if (!meta) return json(req, { erro: 'nada pendente' }, 404);
+  if (!hash || hash !== meta.hash) return json(req, { erro: 'hash não confere' }, 409);
+  if (Date.now() - Date.parse(meta.recebidoEm) > 2 * 3600e3) return json(req, { erro: 'pacote velho' }, 410);
+  const { results } = await env.DB.prepare('SELECT conteudo FROM pendente_partes ORDER BY parte').all();
+  const novo = JSON.parse(results.map((r) => r.conteudo).join(''));
+  const atual = await versaoAtual(env);
+  const base = atual ? await lerVersao(env, atual) : {};
+  const d = juntar(base, novo);
+  const r = await gravarVersao(env, atual, d, 'carga do histórico (Claude)');
+  await env.DB.batch([env.DB.prepare('DELETE FROM pendente_partes'), env.DB.prepare('DELETE FROM pendente_meta')]);
+  return json(req, { ...r, antes: atual ? { versao: atual.versao } : null, saudeDias: d.saude ? Object.keys(d.saude.dias).length : 0 });
 }
 
 export default {
@@ -203,6 +280,8 @@ export default {
       if (url.pathname === '/dados' && req.method === 'GET') return await enviarDados(req, env, url);
       if (url.pathname === '/dados' && req.method === 'POST') return await receberDados(req, env);
       if (url.pathname === '/dados/versoes' && req.method === 'GET') return await listarVersoes(req, env);
+      if (url.pathname === '/pendente' && req.method === 'POST') return await receberPendente(req, env);
+      if (url.pathname === '/pendente/aplicar' && req.method === 'POST') return await aplicarPendente(req, env);
       if (url.pathname === '/laudo' && req.method === 'POST') return await lerLaudo(req, env);
       if (url.pathname === '/') return json(req, { app: 'treino', ok: true });
       return json(req, { erro: 'rota não encontrada' }, 404);

@@ -37,3 +37,6 @@ CREATE TABLE IF NOT EXISTS bruto (id INTEGER PRIMARY KEY, corpo TEXT, recebidoEm
 -- Cada gravação é uma versão; o JSON é partido em pedaços de 500 mil caracteres. Ficam as 10 últimas versões.
 CREATE TABLE IF NOT EXISTS dados_partes (versao INTEGER NOT NULL, parte INTEGER NOT NULL, conteudo TEXT NOT NULL, PRIMARY KEY (versao, parte));
 CREATE TABLE IF NOT EXISTS dados_versoes (versao INTEGER PRIMARY KEY, partes INTEGER NOT NULL, gravadoEm TEXT NOT NULL, aparelho TEXT, resumo TEXT);
+-- carga pendente (05/12/2026): o navegador deposita, só um pedido com a senha aplica (confere o hash)
+CREATE TABLE IF NOT EXISTS pendente_partes (parte INTEGER PRIMARY KEY, conteudo TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS pendente_meta (id INTEGER PRIMARY KEY, partes INTEGER NOT NULL, hash TEXT NOT NULL, recebidoEm TEXT NOT NULL);
