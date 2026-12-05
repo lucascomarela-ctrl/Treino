@@ -2229,7 +2229,8 @@ function LeitorSaude(){
       const conv=s=>{const m=/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)(?::(\d\d))?(?:\.\d+)?\s*(Z|[+-]\d\d:?\d\d)?/.exec(String(s||""));if(!m)return null;
         let off=m[4]||"-03:00";if(off==="Z")off="+00:00";off=off.replace(":","");return `${m[1]} ${m[2]}:${m[3]||"00"} ${off}`};
       const numBR=v=>{let s=String(v==null?"":v).trim().replace(/[^\d,.\-]/g,"");if(!s)return NaN;
-        if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");return parseFloat(s)};
+        /* o Atalho manda ponto como decimal ("210.146" = 210,146 kcal); só trata ponto como milhar se vier vírgula junto */
+        if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");return parseFloat(s)};
       const a=conv(ini),b=conv(fim)||a;if(!a)return;
       if(ch==="sono"){
         const t=String(valor||"").toLowerCase();
@@ -2244,7 +2245,10 @@ function LeitorSaude(){
       }
       const tipo=Object.keys(Q).find(k=>Q[k]===ch);if(!tipo)return;
       const v=numBR(valor);if(!isFinite(v))return;
-      registro({type:"HKQuantityTypeIdentifier"+tipo,value:String(v),unit:ch==="km"?"km":ch==="peso"||ch==="massaMagra"?"kg":"",startDate:a,endDate:b,sourceName:fonte||"Atalho"});
+      /* totais do dia (passos, kcal...) já vêm somados por dia; envios diferentes podem repetir o mesmo dia com início diferente,
+         então cada linha vira uma "origem" própria e o dia fica com a maior, sem somar em dobro */
+      const SOMA_ATALHO={passos:1,kcalAtiva:1,kcalRepouso:1,exercicioMin:1,km:1};
+      registro({type:"HKQuantityTypeIdentifier"+tipo,value:String(v),unit:ch==="km"?"km":ch==="peso"||ch==="massaMagra"?"kg":"",startDate:a,endDate:b,sourceName:(fonte||"Atalho")+(SOMA_ATALHO[ch]?"|"+(++n):"")});
     },
     texto(t){buf+=t;if(buf.length>262144)processa(false)},
     fim(){processa(true);if(atual){treinos.push(atual);atual=null}return resultado()},
@@ -2441,12 +2445,16 @@ function tipoTreinoTexto(t){
 /* ---------- busca automática: o Atalho do iPhone envia ao servidor; o app busca de lá ---------- */
 const SAUDE_CFG_KEY="treino-saude-cfg-v1";
 let SAUCFG={};try{SAUCFG=JSON.parse(localStorage.getItem(SAUDE_CFG_KEY)||"{}")||{}}catch(e){}
+/* correção 05/12/2026: valores como "210.146" eram lidos como 210 mil e envios repetidos somavam o mesmo dia.
+   Uma vez só: limpa os totais diários vindos do Atalho (desde 01/11/2026) e busca tudo de novo do servidor. */
+if(!SAUCFG.corrigido1){if(SAU&&SAU.dias){for(const d in SAU.dias)if(d>="2026-11-01")for(const k of ["passos","kcalAtiva","kcalRepouso","exercicioMin","km"])delete SAU.dias[d][k];salvarSaude()}
+  SAUCFG.ultimaBusca=null;SAUCFG.corrigido1=true;try{localStorage.setItem(SAUDE_CFG_KEY,JSON.stringify(SAUCFG))}catch(e){}}
 if(!SAUCFG.url)SAUCFG.url="https://treino.lucas-comarela.workers.dev";
 const gravarCfgSaude=()=>{try{localStorage.setItem(SAUDE_CFG_KEY,JSON.stringify(SAUCFG))}catch(e){}};
 let buscandoSaude=false;
 async function buscarSaude(forcar){
   if(!SAUCFG.url||!SAUCFG.token||buscandoSaude)return null;
-  if(!forcar&&SAUCFG.ultimaBusca&&Date.now()-SAUCFG.ultimaBusca<15*60000)return null;
+  if(!forcar&&SAUCFG.ultimaBusca&&Date.now()-SAUCFG.ultimaBusca<3*60000)return null;
   buscandoSaude=true;
   try{
     const desde=SAUCFG.ultimaBusca?isoD(Date.now()-10*DAY):"2000-01-01";
