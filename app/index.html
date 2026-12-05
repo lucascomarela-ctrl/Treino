@@ -2443,7 +2443,7 @@ function watchSessaoHTML(dia){
   return `<div class="swatch">${p.join("")}</div>`;
 }
 /* barras empilhadas simples (sono por fase, gasto ativo + repouso) */
-function barrasEmp({dias,partes,yFmt=v=>Math.round(v),w=400,h=170}){
+function barrasEmp({dias,partes,yFmt=v=>Math.round(v),w=400,h=170,mm=0}){
   const pad={l:38,r:8,t:8,b:20};
   const tot=dias.map(d=>partes.reduce((a,p)=>a+(d[p.k]||0),0));
   const mx=Math.max(...tot,0);if(!mx)return `<div class="sub">Sem dados no período.</div>`;
@@ -2453,11 +2453,15 @@ function barrasEmp({dias,partes,yFmt=v=>Math.round(v),w=400,h=170}){
   for(const v of ticks){const y=Y(v);o+=`<line x1="${pad.l}" x2="${w-pad.r}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 3"/><text x="${pad.l-5}" y="${y+4}" text-anchor="end" fill="var(--faint)" font-size="11.5">${esc(yFmt(v))}</text>`}
   dias.forEach((d,i)=>{let acc=0;const x=pad.l+i*bwA+(bwA-bw)/2;
     for(const p of partes){const v=d[p.k]||0;if(!v)continue;const y1=Y(acc),y2=Y(acc+v);o+=`<rect x="${x}" y="${y2}" width="${bw}" height="${Math.max(0,y1-y2)}" fill="${p.cor}"/>`;acc+=v}});
+  if(mm){const v=mediaMovel(tot.map(x=>x||null),mm);const d=v.map((y,i)=>y==null?null:`${pad.l+i*bwA+bwA/2},${Y(y)}`).filter(Boolean);
+    if(d.length>1)o+=`<path d="M${d.join("L")}" fill="none" stroke="var(--tx)" stroke-width="1.8"/>`}
   const lab=(t,i,a)=>`<text x="${pad.l+i*bwA+bwA/2}" y="${h-5}" text-anchor="${a}" fill="var(--faint)" font-size="11.5">${esc(t)}</text>`;
   const n=dias.length, passo=Math.max(1,Math.ceil(n/5));
   dias.forEach((d,i)=>{if(i%passo&&i!==n-1)return;o+=lab(brDate(d.dia).slice(0,5),i,i===0?"start":i===n-1?"end":"middle")});
   return o+"</svg>";
 }
+/* média móvel: média dos últimos n dias com dado (ignora dias vazios) */
+function mediaMovel(vals,n){return vals.map((_,i)=>{let s=0,q=0;for(let j=Math.max(0,i-n+1);j<=i;j++){const v=vals[j];if(v!=null&&isFinite(v)){s+=v;q++}}return q&&vals[i]!=null?s/q:(q?s/q:null)})}
 const mediaDe=(l,k)=>{const v=l.map(d=>d[k]).filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
 /* ===== Análises do histórico do Saúde (05/12/2026): tendência mensal, comparativos e relação com os treinos ===== */
 function analisesSaude(){
@@ -2530,6 +2534,7 @@ function vSaude(){
     ${passos}<button class="btn-p btn-w" style="min-height:52px;margin-top:14px" onclick="document.getElementById('fileSaude').click()">Escolher arquivo</button>
     <button class="btn-g btn-w" style="min-height:48px;margin-top:8px" onclick="configurarSaude()">Configurar busca automática</button></div>${entrada}`;
   const P=UI.saudePer||30, fim=SAU.ate||todayISO();
+  const MM=UI.saudeMM?(P<=30?7:30):0;
   const dias=[];for(let i=P-1;i>=0;i--){const iso=isoD(ts(fim)-i*DAY);dias.push(Object.assign({dia:iso},SAU.dias[iso]||{}))}
   const ds=dias.map(d=>Object.assign({dia:d.dia},d.sono||{}));
   const dsH=ds.map(d=>({dia:d.dia,profundo:(d.profundo||0)/60,leve:(d.leve||0)/60,dormindo:(d.dormindo||0)/60,rem:(d.rem||0)/60}));
@@ -2544,29 +2549,34 @@ function vSaude(){
   const uFc=ult("fcRepouso"), uVfc=ult("vfc"), uVo2=ult("vo2max"), uPeso=ult("peso");
   const ini=dias[0].dia, tr=(SAU.treinos||[]).filter(t=>t.inicio.slice(0,10)>=ini&&t.inicio.slice(0,10)<=fim).sort((a,b)=>b.inicio.localeCompare(a.inicio));
   const trMin=tr.reduce((a,t)=>a+(t.min||0),0), trKcal=tr.reduce((a,t)=>a+(t.kcal||0),0);
-  const linha=(k,cor,fmt)=>{const pts=dias.map((d,i)=>[i,d[k]]).filter(p=>p[1]!=null);return pts.length>1?chart({xs:dias.map(d=>d.dia),xLabels:dias.map(d=>brDate(d.dia).slice(0,5)),yFmt:fmt||(v=>Math.round(v)),series:[{pts,color:cor,dots:P<=30}],h:150}):""};
+  const linha=(k,cor,fmt)=>{const pts=dias.map((d,i)=>[i,d[k]]).filter(p=>p[1]!=null);if(pts.length<2)return "";
+    const ser=[{pts,color:cor,dots:P<=30&&!MM}];
+    if(MM){ser[0].color="var(--line2)";const v=mediaMovel(dias.map(d=>d[k]??null),MM);ser.push({pts:v.map((y,i)=>[i,y]),color:cor})}
+    return chart({xs:dias.map(d=>d.dia),xLabels:dias.map(d=>brDate(d.dia).slice(0,5)),yFmt:fmt||(v=>Math.round(v)),series:ser,h:150})};
   let h=`${voltar}<h1>Saúde</h1><div class="sub">Do Apple Saúde · dados até ${brDate(fim)}${SAU.importadoEm?` · arquivo importado em ${brDate(isoD(Date.parse(SAU.importadoEm)))}`:""}</div>
   ${statusBuscaSaude()}
 
   ${analisesSaude()}
 
-  <div class="chips" style="margin-top:12px">${[[7,"7 dias"],[30,"30 dias"],[90,"90 dias"],[365,"1 ano"]].map(([v,l])=>`<button class="chip ${P===v?"on":""}" onclick="UI.saudePer=${v};render()">${l}</button>`).join("")}</div>
+  <div class="chips" style="margin-top:12px">${[[7,"7 dias"],[30,"30 dias"],[90,"90 dias"],[365,"1 ano"]].map(([v,l])=>`<button class="chip ${P===v?"on":""}" onclick="UI.saudePer=${v};render()">${l}</button>`).join("")}
+    <button class="chip ${MM?"on":""}" onclick="UI.saudeMM=!UI.saudeMM;render()">Média móvel</button></div>
+  ${MM?`<div class="sub" style="margin-top:6px">Linha branca/colorida = média móvel de ${MM} dias, para suavizar as oscilações.</div>`:""}
 
   <div class="card"><div class="ch"><b class="stit">${ic("moon",17)}Sono</b><span class="tag">${comSono.length} noite${comSono.length===1?"":"s"} com registro</span></div>
     <div class="stat3"><div><b>${hMin(mSono)}</b><small>média por noite</small></div><div><b>${relog(mDorm)}</b><small>dormiu</small></div><div><b>${relog(mAcord)}</b><small>acordou</small></div></div>
-    ${barrasEmp({dias:dsH,partes:[{k:"profundo",cor:COR_SONO.profundo},{k:"leve",cor:COR_SONO.leve},{k:"dormindo",cor:COR_SONO.dormindo},{k:"rem",cor:COR_SONO.rem}],yFmt:v=>fmt1(v)+"h"})}
+    ${barrasEmp({dias:dsH,partes:[{k:"profundo",cor:COR_SONO.profundo},{k:"leve",cor:COR_SONO.leve},{k:"dormindo",cor:COR_SONO.dormindo},{k:"rem",cor:COR_SONO.rem}],yFmt:v=>fmt1(v)+"h",mm:MM})}
     ${legend([[COR_SONO.profundo,"Profundo"],[COR_SONO.leve,"Leve"],[COR_SONO.rem,"REM"]])}
     ${mProf!=null||mRem!=null?`<div class="sub" style="margin-top:6px">Média de sono profundo ${hMin(mProf)} e REM ${hMin(mRem)}.</div>`:""}</div>
 
   <div class="card"><div class="ch"><b class="stit">${ic("flame",17)}Gasto calórico</b><span class="tag">média por dia</span></div>
     <div class="stat3"><div><b>${milhar(mAt)}</b><small>kcal ativas</small></div><div><b>${milhar(mRep)}</b><small>kcal em repouso</small></div><div><b>${milhar((mAt||0)+(mRep||0)||null)}</b><small>kcal no total</small></div></div>
-    ${barrasEmp({dias,partes:[{k:"kcalRepouso",cor:"var(--card3)"},{k:"kcalAtiva",cor:"var(--acc)"}],yFmt:v=>v>=1000?fmt1(v/1000)+"k":Math.round(v)})}
+    ${barrasEmp({dias,partes:[{k:"kcalRepouso",cor:"var(--card3)"},{k:"kcalAtiva",cor:"var(--acc)"}],yFmt:v=>v>=1000?fmt1(v/1000)+"k":Math.round(v),mm:MM})}
     ${legend([["var(--acc)","Ativa"],["var(--card3)","Repouso"]])}
     ${comMeta?`<div class="sub" style="margin-top:6px">Meta de movimento batida em ${metaOk} de ${comMeta} dias.</div>`:""}</div>
 
   <div class="card"><div class="ch"><b class="stit">${ic("evol",17)}Atividade</b><span class="tag">média por dia</span></div>
     <div class="stat3"><div><b>${milhar(mPas)}</b><small>passos</small></div><div><b>${mEx==null?"—":Math.round(mEx)}</b><small>min de exercício</small></div><div><b>${fmt1(mKm)}</b><small>km a pé</small></div></div>
-    ${chart({xs:dias.map(d=>d.dia),xLabels:dias.map(d=>brDate(d.dia).slice(0,5)),bars:{vals:dias.map(d=>d.passos??null),color:"var(--green)"},yFmt:v=>v>=1000?fmt1(v/1000)+"k":Math.round(v),h:150})}</div>
+    ${chart({xs:dias.map(d=>d.dia),xLabels:dias.map(d=>brDate(d.dia).slice(0,5)),bars:{vals:dias.map(d=>d.passos??null),color:"var(--green)"},series:MM?[{pts:mediaMovel(dias.map(d=>d.passos??null),MM).map((y,i)=>[i,y]),color:"var(--tx)"}]:[],yFmt:v=>v>=1000?fmt1(v/1000)+"k":Math.round(v),h:150})}</div>
 
   <div class="card"><div class="ch"><b class="stit">${ic("heart",17)}Coração e condicionamento</b></div>
     <div class="stat3"><div><b>${uFc?uFc.fcRepouso:"—"}</b><small>FC de repouso${uFc?` · ${brDate(uFc.dia).slice(0,5)}`:""}</small></div><div><b>${uVfc?uVfc.vfc:"—"}</b><small>VFC (ms)${uVfc?` · ${brDate(uVfc.dia).slice(0,5)}`:""}</small></div><div><b>${uVo2?fmt1(uVo2.vo2max):"—"}</b><small>VO₂ máx.${uVo2?` · ${brDate(uVo2.dia).slice(0,5)}`:""}</small></div></div>
@@ -2680,7 +2690,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12h`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12i`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
@@ -2790,8 +2800,9 @@ function sincronizarViewport(){
   const sh=elShell();
   if(sh&&navigator.standalone){
     const alto=window.innerWidth>window.innerHeight?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
-    if(!comTeclado&&alto>window.innerHeight+20){sh.style.bottom="auto";sh.style.height=alto+"px"}
-    else{sh.style.bottom="";sh.style.height=""}
+    const de=document.documentElement,bd=document.body;
+    if(!comTeclado&&alto>window.innerHeight+20){for(const e of [de,bd,sh]){e.style.bottom="auto";e.style.height=alto+"px"}}
+    else{for(const e of [de,bd,sh]){e.style.bottom="";e.style.height=""}}
   }
 }
 window.sincronizarViewport=sincronizarViewport;

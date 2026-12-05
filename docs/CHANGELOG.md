@@ -115,3 +115,7 @@ O backup não foi para o repositório (é público).
 
 ## 05/12/2026 (05/12h)
 - Grupamento: nenhum exercício do histórico cai mais em Outros (Manguito e Elevação unilateral polia em Ombros; Supra e Infra em Abdome; Flexor Vertical em Coxa; Puxador, Pull-Down e Depressão escapular em Dorsais; Crussifixo em Peitoral).
+
+## 05/12/2026 (05/12i)
+- Saúde: botão "Média móvel" (7 dias nos períodos curtos, 30 dias em 90 dias e 1 ano) em sono, gasto calórico, passos, FC de repouso e peso.
+- Rodapé: no ícone, html e body também passam a ter a altura da tela inteira.
