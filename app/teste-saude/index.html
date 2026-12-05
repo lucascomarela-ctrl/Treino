@@ -876,13 +876,13 @@ const GRUPOS=[
   ["Antebraço",/antebra[çc]o|punho|preens[ãa]o|rosca inversa|farmer|handgrip/i],
   ["Bíceps",/rosca|b[íi]ceps|scott|martelo|concentrad/i],
   ["Tríceps",/tr[íi]ceps|testa|franc[êe]s|mergulho|paralelas?\b|pushdown/i],
-  ["Ombros",/desenvolvimento|militar|eleva[çc][ãa]o lateral|eleva[çc][ãa]o frontal|cru\S* (inverso|invertido)|arnold|deltoid|ombro|face pull/i],
-  ["Abdome",/abdominal|abd[oô]men|abdome|prancha|obl[íi]qu|eleva[çc][ãa]o de pernas|romana|core/i],
+  ["Ombros",/desenvolvimento|militar|eleva[çc][ãa]o lateral|eleva[çc][ãa]o frontal|cru\S* (inverso|invertido)|arnold|deltoid|ombro|face pull|manguito|rotador|eleva[çc][ãa]o unilateral/i],
+  ["Abdome",/abdominal|abd[oô]men|abdome|prancha|obl[íi]qu|eleva[çc][ãa]o de pernas|romana|core|\bsupra\b|\binfra\b/i],
   ["Trapézio",/encolhimento|trap[ée]zio|shrug/i],
-  ["Peitoral",/supino|crucifixo|cross-?over|peck|voador|peitoral|flex[ãa]o de bra[çc]o/i],
-  ["Dorsais",/puxada|remada|pulldown|barra fixa|pullover|serrote|dorsal|graviton|lombar|hiperextens[ãa]o|extens[ãa]o de tronco/i],
+  ["Peitoral",/supino|crucifixo|cross-?over|peck|voador|peitoral|flex[ãa]o de bra[çc]o|crus+if/i],
+  ["Dorsais",/puxada|remada|pull-?down|puxador|costas|depress[ãa]o escapular|barra fixa|pullover|serrote|dorsal|graviton|lombar|hiperextens[ãa]o|extens[ãa]o de tronco/i],
   ["Glúteo",/gl[úu]teo|p[ée]lvic|abdutora|abdu[çc][ãa]o|coice|kickback/i],
-  ["Coxa",/agachamento|\bleg\b|extensora|flexora|adutora|adu[çc][ãa]o|stiff|afundo|passada|avan[çc]o|hack|terra|cadeira|b[úu]lgar|quadr[íi]ceps|posterior de coxa|coxa/i],
+  ["Coxa",/agachamento|\bleg\b|extensora|flexora|flexor|adutora|adu[çc][ãa]o|stiff|afundo|passada|avan[çc]o|hack|terra|cadeira|b[úu]lgar|quadr[íi]ceps|posterior de coxa|coxa/i],
 ];
 const flat=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 function poolExercicios(treinoNome){
@@ -2678,7 +2678,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12g`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12h`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";

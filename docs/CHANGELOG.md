@@ -112,3 +112,6 @@ O backup não foi para o repositório (é público).
 - Saúde: card "Análises do histórico" com frases automáticas, tendência mensal de 24 meses (sono, FC repouso, VFC, peso, kcal, passos, VO2, treinos/mês), comparativo 30 dias x 30 anteriores x há 1 ano e treino x recuperação.
 - Importar backup que traz o Saúde junto agora junta com os dias que já existiam (Atalho), em vez de substituir.
 - Novos campos diários vindos do histórico: andares, luz do dia, SpO2, respiração, temperatura do pulso, FC mín./máx. do dia, FC caminhando.
+
+## 05/12/2026 (05/12h)
+- Grupamento: nenhum exercício do histórico cai mais em Outros (Manguito e Elevação unilateral polia em Ombros; Supra e Infra em Abdome; Flexor Vertical em Coxa; Puxador, Pull-Down e Depressão escapular em Dorsais; Crussifixo em Peitoral).
