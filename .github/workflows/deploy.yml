@@ -71,7 +71,7 @@ jobs:
             # só contagens (sessões, medidas, tamanho) da última versão, nada de conteúdo
             curl -s -H "Authorization: Bearer $TOKEN_SAUDE" $U/dados/versoes | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=(JSON.parse(s).versoes||[]);console.log("versões na nuvem:",v.length,v[0]?JSON.stringify({versao:v[0].versao,gravadoEm:v[0].gravadoEm,...v[0].resumo}):"(vazio)")})'
             # medidas da tela do iPhone (para a faixa do rodapé) e dias do Saúde: sem dados pessoais
-            curl -s -H "Authorization: Bearer $TOKEN_SAUDE" $U/dados | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=(JSON.parse(s).dados||{});console.log("tela:",JSON.stringify((d.uso||{}).tela||null),"saudeDias:",d.saude&&d.saude.dias?Object.keys(d.saude.dias).length:0)})'; fi
+            curl -s -H "Authorization: Bearer $TOKEN_SAUDE" $U/dados | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=(JSON.parse(s).dados||{});console.log("tela:",JSON.stringify((d.uso||{}).tela||null),"saudeDias:",d.saude&&d.saude.dias?Object.keys(d.saude.dias).length:0,"saudeAte:",d.saude&&d.saude.ate,"ultimoEnvioAtalho:",d.saude&&d.saude.ultimoEnvio)})'; fi
       - name: Aplicar carga pendente (só contagens no log)
         if: ${{ github.event.inputs.aplicar_hash != '' }}
         env: { HASH: "${{ github.event.inputs.aplicar_hash }}" }
