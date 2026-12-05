@@ -56,5 +56,6 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
 - A volta do Google chega em `#access_token=...`: não usar `location.hash` para navegação.
 
 ## Marca (05/12/2026)
-- Direção escolhida: "Brasa refinada" (Pulso e halter com traço forte). Frase: "Mais forte que ontem.". Tom: parceiro de treino, curto, sem sermão.
-- Aplicada só em `app/teste-saude/` (ícones próprios em `app/teste-saude/icones/`). Oficial ainda com o ícone anterior até o Lucas aprovar.
+- Nome escolhido: **Gnosys** (tema Magia do Caos; o Lucas trabalha com a servidora Mani). Ícone: Estrela do Caos com anilha no centro, setas em brasa, fundo grafite. Frase: "Treino é ritual.". Tom: parceiro de treino, curto, sem sermão.
+- Paleta Brasa mantida (Grafite #0E0F0D, Brasa #FF8A3D, Osso #F3F1EA, Recorde #F2C14E). Barlow Semi Condensed para marca, títulos e números.
+- 05/12/2026: publicada no oficial (`app/icones/`, manifest e head). Repo e endereço continuam "Treino". Lucas reinstala o atalho uma vez.

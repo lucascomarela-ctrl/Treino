@@ -6,6 +6,16 @@
 - Worker: aceita a sessão da conta (conferida na função `ia` do Jardim, rota `conta/sessao`) além da senha; rotas `POST /conta/vincular` e `GET /conta`; tabela `contas` no D1 (até 3 contas). O Atalho do iPhone continua com a senha.
 - Aplicado na cópia de testes e no oficial; quem usa só a senha não percebe diferença.
 
+## 05/12/2026 · Gnosys publicado no oficial
+- Aprovado pelo Lucas ("vamos"). Logo revisada: estrela 20% menor, com margem de respiro para a borda arredondada do iPhone, setas e anilha mais grossas.
+- `app/index.html` = teste (com o link do manifest), `app/icones/` com a logo nova, manifest `name`/`short_name` = Gnosys.
+- No iPhone: apagar o atalho antigo, adicionar de novo pelo Safari e colar a senha do servidor uma vez.
+
+## 05/12/2026 · Nome Gnosys (em teste em /Treino/teste-saude/)
+- Lucas escolheu o nome **Gnosys** (tema Magia do Caos). Ícone: Estrela do Caos com uma anilha no centro, setas em brasa, fundo grafite.
+- Teste: `<title>` e `apple-mobile-web-app-title` = Gnosys, abertura "GNOSYS · Treino é ritual.", ícones em `app/teste-saude/icones/`.
+- O endereço e o armazenamento continuam os mesmos (`/Treino/`), então nenhum dado muda. Ícone e nome no iPhone só trocam reinstalando o atalho (uma vez, levando ao oficial).
+
 ## 05/12/2026 · Marca "Brasa refinada" (em teste em /Treino/teste-saude/)
 - Escolhida pelo Lucas entre 3 direções (proposta no artifact "Marca do Treino"). Base: Pulso e halter, nome Treino, frase "Mais forte que ontem.".
 - Ícone redesenhado: traço mais grosso, um pico alto, anilhas maiores, brilho brasa no fundo. Só em `app/teste-saude/icones/` por enquanto; o oficial segue com `app/icones/`.
@@ -132,3 +142,15 @@ O backup não foi para o repositório (é público).
 ## 05/12/2026 (05/12i)
 - Saúde: botão "Média móvel" (7 dias nos períodos curtos, 30 dias em 90 dias e 1 ano) em sono, gasto calórico, passos, FC de repouso e peso.
 - Rodapé: no ícone, html e body também passam a ter a altura da tela inteira.
+
+## 05/12/2026 (05/12k)
+- Backup: cartão "Ligar a nuvem neste aparelho" com botão Colar senha (uma vez só, sem digitar). Linha "Tela:" no topo da aba.
+- Medidas da tela vão para a nuvem junto com o uso (workflow mostra), para resolver o rodapé sem print.
+- Histórico do Saúde (2.654 dias) gravado na nuvem pela carga pendente (versão 19).
+
+## 05/12/2026 (05/12m)
+- Nuvem nunca é sobrescrita: importação e aparelho novo sempre juntam com a nuvem (servidor responde 409 e o app junta); Saúde junta por dia.
+- Senha errada: o cartão volta como "Senha da nuvem errada" com o botão de colar; o colar limpa Bearer, crases e espaços invisíveis.
+
+## 05/12/2026 (05/12o)
+- Rodapé: medido no ícone (área visível 812 de 874 pt; o iOS não desenha abaixo). Barra de status passa a "black" para a página ocupar até o fim; se faltar tela, a barra de abas fica inteira (sem recuo) em vez de cortada.

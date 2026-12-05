@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Treino · Lucas</title>
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Gnosys</title>
+<meta name="apple-mobile-web-app-title" content="Gnosys">
 <meta name="theme-color" content="#0E0F0D">
 <link rel="icon" type="image/svg+xml" href="icones/icone.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="icones/icone-32.png">
@@ -13,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* ===================== sistema visual "Brasa" =====================
    Grafite quente, pensado para OLED e para ler de relance entre séries.
@@ -119,6 +120,7 @@ svg text{font-family:inherit}
   display:flex;padding:6px 4px max(6px,env(safe-area-inset-bottom))}
 /* com o teclado aberto a nav some: o espaco vertical vale mais que ela */
 body.kb .nav{display:none}
+body.curto .nav{padding-bottom:6px}
 .nav button{flex:1;min-height:0;background:none;border:none;border-radius:0;color:var(--faint);font-size:10.5px;font-weight:500;padding:2px 0 4px;
   display:flex;flex-direction:column;align-items:center;gap:2px}
 .nav .ic{width:50px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center}
@@ -391,9 +393,19 @@ body.prog #app{padding-top:14px}
 .sdt{display:block;font-size:12px;color:var(--faint);margin-top:1px}
 .swatch{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:12.5px;color:var(--dim)}
 .swatch b{font-family:var(--fd);font-weight:600;color:var(--tx2)}
+/* marca Gnosys (05/12/2026): tela de abertura e logo no Início */
+.marca{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.marca img{width:34px;height:34px;border-radius:9px;flex:none;box-shadow:0 0 0 1px var(--line)}
+#abertura{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .35s}
+#abertura img{width:112px;height:112px;border-radius:26px;box-shadow:0 30px 70px -24px rgba(255,138,61,.5)}
+#abertura b{font-family:var(--fd);font-weight:800;font-size:36px;letter-spacing:.04em;line-height:1}
+#abertura span{color:var(--dim);font-size:14px}
+#abertura.sai{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#abertura{transition:none}}
 </style>
 </head>
 <body>
+<div id="abertura" aria-hidden="true"><img src="icones/icone.svg" alt=""><b>GNOSYS</b><span>Treino é ritual.</span></div>
 <div id="shell">
   <div id="progtop"></div>
   <div class="wrap" id="app"></div>
@@ -676,11 +688,17 @@ setTimeout(async()=>{
 },0);
 let tNuv=null, nuvOcupada=false, nuvDeNovo=false;
 function agendarNuvem(){NUV.sujo=true;gravarNuv();clearTimeout(tNuv);tNuv=setTimeout(()=>enviarNuvem(),3000)}
+/* Saúde: une os dias dos dois lados (o histórico da nuvem nunca some por causa de um aparelho com poucos dias) */
+function juntarSaude(a,b){
+  if(!a||!a.dias)return b||a||null;if(!b||!b.dias)return a;
+  const s={...b,...a,dias:{...b.dias}};for(const d in a.dias)s.dias[d]=Object.assign({},b.dias[d]||{},a.dias[d]);
+  const vis=new Set((a.treinos||[]).map(x=>x.inicio));s.treinos=[...(a.treinos||[]),...(b.treinos||[]).filter(x=>!vis.has(x.inicio))].sort((x,y)=>x.inicio.localeCompare(y.inicio));
+  const ks=Object.keys(s.dias).sort();s.de=ks[0];s.ate=ks[ks.length-1];return s}
 function juntarDados(loc,nuv){
   const porId=(a,b)=>{const m=new Map();for(const x of (b||[]))m.set(x.id,x);for(const x of (a||[]))m.set(x.id,x);return [...m.values()]};
   return{...nuv,...loc,sessions:porId(loc.sessions,nuv.sessions).sort((x,y)=>String(y.data).localeCompare(String(x.data))),
     measures:porId(loc.measures,nuv.measures).sort((x,y)=>String(y.data).localeCompare(String(x.data))),
-    plan:loc.plan||nuv.plan,patches:[...new Set([...(nuv.patches||[]),...(loc.patches||[])])],saude:loc.saude||nuv.saude};
+    plan:loc.plan||nuv.plan,patches:[...new Set([...(nuv.patches||[]),...(loc.patches||[])])],saude:juntarSaude(loc.saude,nuv.saude)};
 }
 function saudeSoNuvem(){try{return localStorage.getItem(SO_NUVEM)==="1"}catch(e){return false}}
 function aplicarDadosNuvem(d){
@@ -703,7 +721,9 @@ async function enviarNuvem(){
     if(saudeSoNuvem()&&!SAU){const x=await nuvemFetch(c,"/dados");
       if(x.r.ok&&x.j.dados&&x.j.dados.saude&&x.j.dados.saude.dias)SAU=x.j.dados.saude;else throw new Error("não consegui trazer o Saúde da nuvem")}
     let base=NUV.versao==null?null:NUV.versao, juntou=false;
-    if(NUV.substituir){const {j}=await nuvemFetch(c,"/dados/versoes");base=j.versoes&&j.versoes[0]?j.versoes[0].versao:null}
+    /* 05/12/2026: nunca sobrescreve a nuvem. Sem versão conhecida (aparelho novo, importação) o servidor responde 409
+       e o app junta o que tem com o que está na nuvem antes de gravar. */
+    if(NUV.substituir)base=null;
     for(let t=0;t<3;t++){
       const {r,j}=await nuvemFetch(c,"/dados",{method:"POST",body:JSON.stringify({dados:exportPayload(),base,aparelho:navigator.userAgent.slice(0,80)})});
       if(r.status===409&&j.dados){aplicarDadosNuvem(juntarDados(exportPayload(),j.dados));base=j.versao;juntou=true;continue}
@@ -2106,15 +2126,17 @@ window.apagarMed=i=>{
 /* ============================ aba Backup ============================ */
 function vBkp(){
   const dias=USO.ultimoBackup?diasDesde(USO.ultimoBackup):null, quando=USO.ultimoBackup?brDate(isoD(Date.parse(USO.ultimoBackup))):"";
-  return `<h1>Backup</h1><div class="sub">Os dados ficam na nuvem do Treino e numa cópia neste aparelho</div>
+  return `<h1>Backup</h1><div class="sub">Os dados ficam na nuvem do Treino e numa cópia neste aparelho</div>${diagTela()}
+  ${nuvemCfg()&&!/senha recusada/.test(NUV.erro||"")?"":`<div class="card" style="border-color:var(--acc)"><div class="acao"><span class="ic">${ic("alert",20)}</span><div class="tx"><b>${nuvemCfg()?"Senha da nuvem errada":"Ligar a nuvem neste aparelho"}</b><small>Uma vez só. Copie a senha do servidor (a mesma do Atalho) e toque no botão. Depois disso tudo é salvo na nuvem sozinho.</small></div></div>
+    <button class="btn-p btn-w" style="min-height:50px" onclick="colarSenhaNuvem()">Colar senha e ligar</button></div>`}
   <div class="card">
     <div class="stat3"><div><b>${DB.sessions.length}</b><small>sessões</small></div><div><b>${DB.measures.length}</b><small>medidas</small></div><div><b>${((DB.plan&&DB.plan.treinos)||[]).length}</b><small>treinos no plano</small></div></div>
     ${dias==null?`<div class="aviso">${ic("alert",20)}<span>Nenhum backup exportado por este app ainda. Exporte um para ter uma cópia fora do aparelho.</span></div>`
       :dias>=14?`<div class="aviso">${ic("alert",20)}<span>Último backup exportado há <b>${dias} dias</b>, em ${quando}.</span></div>`
       :`<div class="sub" style="margin-top:12px">Último backup exportado em ${quando} (há ${dias} dia${dias===1?"":"s"}).</div>`}
-    ${statusNuvem()}${diagTela()}
-    ${nuvemCfg()?`<button class="btn-g btn-w" style="margin-top:10px" onclick="sincronizarAgora()">Sincronizar agora</button>`:""}
-    <button class="${nuvemCfg()?"btn-g":"btn-p"} btn-w" style="margin-top:10px" onclick="abrirConta()">${CONTA&&CONTA.refresh?"Conta: "+esc(CONTA.email||"conectada"):"Entrar com a conta"}</button>
+    ${statusNuvem()}
+    <button class="btn-g btn-w" style="margin-top:10px" onclick="sincronizarAgora()">Sincronizar agora</button>
+    <button class="btn-g btn-w" style="margin-top:10px" onclick="abrirConta()">${CONTA&&CONTA.refresh?"Conta: "+esc(CONTA.email||"conectada"):"Entrar com a conta"}</button>
   </div>
   <div class="card">
     <div class="acao"><span class="ic">${ic("down",20)}</span><div class="tx"><b>Exportar backup</b><small>Arquivo .json com sessões, medidas, plano e registro de uso. Guarde no iCloud Drive.</small></div></div>
@@ -2187,7 +2209,7 @@ function vInicio(){
   const dias=[...new Set(DB.sessions.map(s=>s.data))].filter(d=>d<=hoje).sort();
   let seq=0;
   if(dias.length&&(tH-ts(dias[dias.length-1]))/DAY<=3){seq=1;for(let i=dias.length-1;i>0;i--){if((ts(dias[i])-ts(dias[i-1]))/DAY<=3)seq++;else break}}
-  let h=`<span class="over">${diaLongo(hoje)}</span><h1 style="margin-top:4px">Olá, Lucas</h1>
+  let h=`<div class="marca"><span class="over">${diaLongo(hoje)}</span><img src="icones/icone.svg" alt="Gnosys"></div><h1 style="margin-top:4px">Bom treino, Lucas</h1>
   <div class="card"><div class="ch" style="align-items:center"><b style="font-size:13.5px;color:var(--tx2)">Esta semana · ${nSem} treino${nSem===1?"":"s"}</b>
     ${seq>1?`<span class="tag" style="display:inline-flex;align-items:center;gap:5px;color:var(--dim)"><span style="color:var(--acc)">${ic("flame",14,2.2)}</span>sequência de ${seq}</span>`:""}</div>
     <div class="hweek">${semana.map(d=>`<div><span class="${d.hoje?"on":""}">${d.lb}</span><i class="hday${d.s?" ok":""}${d.hoje?" hoje":""}${d.fut?" fut":""}" style="--c:${d.s?corTreino(d.s.exercicios):"var(--acc)"}">${d.s?esc(letraTreino(d.s.treinoNome)):""}</i></div>`).join("")}</div></div>`;
@@ -2763,6 +2785,15 @@ window.buscarSaudeAgora=async()=>{
   try{const r=await buscarSaude(true);flash(r&&r.amostras?`Saúde atualizado ✓ (${r.amostras} registros)`:"Nada novo no servidor ainda");render()}
   catch(e){flash("Não consegui buscar: "+(e.message||e))}
 };
+/* liga a nuvem colando a senha da área de transferência (05/12/2026) */
+window.colarSenhaNuvem=async()=>{
+  let s="";try{s=(await navigator.clipboard.readText()||"").trim().replace(/^Bearer\s+/i,"").trim()}catch(e){}
+  /* pega só a senha, mesmo que venha com "Bearer", crases, aspas ou espaços invisíveis junto */
+  s=((s.match(/[A-Za-z0-9_\-]{16,}/g)||[]).sort((x,y)=>y.length-x.length)[0])||"";
+  if(!s){flash("Não achei a senha copiada. Copie a senha e tente de novo.");return}
+  SAUCFG.url=SAUCFG.url||"https://treino.lucas-comarela.workers.dev";SAUCFG.token=s;SAUCFG.ultimaBusca=null;gravarCfgSaude();
+  NUV.erro=null;gravarNuv();flash("Nuvem ligada ✓ Sincronizando…");render();buscarSaudeAgora();setTimeout(async()=>{await puxarNuvem();render()},800);
+};
 window.configurarSaude=()=>openModal(`<h2>Busca automática</h2>
   <div class="sub" style="line-height:1.5">O Atalho do iPhone envia os dados do Saúde para o servidor do Treino, e o app busca de lá sozinho sempre que você abre.</div>
   <label class="sub" style="display:block;margin-top:12px">Endereço do servidor</label>
@@ -2780,7 +2811,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12j`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12o`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
@@ -2843,6 +2874,8 @@ if(!UI_REC)TAB=RASC_REC?"treino":"inicio";
 USO.aberturas++;registrarUso("app_aberto",{aba:TAB,retomou:UI_REC,rascunho:RASC_REC});
 window.render=render;window.UI=UI;window.importFile=importFile;window.enviarParaClaude=enviarParaClaude;window.download=download;window.exportPayload=exportPayload;window.todayISO=todayISO;window.normNome=normNome;window.closeModal=closeModal;window.esc=esc;
 render();
+/* tela de abertura da marca: some logo depois que o app desenhou */
+setTimeout(()=>{const a=document.getElementById("abertura");if(a){a.classList.add("sai");setTimeout(()=>a.remove(),400)}},700);
 setTimeout(buscaSilenciosaSaude,800);
 setTimeout(puxarNuvem,300);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")puxarNuvem();else if(NUV.sujo)enviarNuvem()});
@@ -2888,14 +2921,23 @@ function sincronizarViewport(){
      que a tela, e a barra de abas sobe deixando uma faixa preta no rodapé. Sem teclado, o #shell passa a ter
      a altura da tela inteira; com teclado, volta ao normal (CSS). */
   const sh=elShell();
-  if(sh&&navigator.standalone){
+  if(sh&&(navigator.standalone||matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches)){
     const alto=window.innerWidth>window.innerHeight?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
-    const de=document.documentElement,bd=document.body;
-    if(!comTeclado&&alto>window.innerHeight+20){for(const e of [de,bd,sh]){e.style.bottom="auto";e.style.height=alto+"px"}}
-    else{for(const e of [de,bd,sh]){e.style.bottom="";e.style.height=""}}
+    /* 05/12/2026 (medido no ícone): a área visível tem 812 de 874 pt e o iOS NÃO desenha nada abaixo dela,
+       então esticar não adianta. A barra de status passou a "black" (a página começa abaixo dela e vai até o fim).
+       Se ainda assim faltar tela (ícone antigo com a barra translúcida), a barra de abas perde o recuo de baixo
+       e fica inteira à vista, em vez de cortada. */
+    for(const e of [document.documentElement,document.body,sh]){e.style.bottom="";e.style.height=""}
+    document.body.classList.toggle("curto",!comTeclado&&alto>window.innerHeight+20&&segTopo()>0);
   }
 }
+var _segTopo=null;function segTopo(){if(_segTopo==null){try{const pr=document.createElement("div");pr.style.cssText="position:fixed;top:0;height:env(safe-area-inset-top);width:1px;visibility:hidden";document.body.appendChild(pr);_segTopo=Math.round(pr.getBoundingClientRect().height);pr.remove()}catch(e){_segTopo=0}}return _segTopo}
 window.sincronizarViewport=sincronizarViewport;
+/* 05/12/2026: registra as medidas da tela no uso (vai para a nuvem) para investigar a faixa do rodapé sem precisar de print */
+setTimeout(()=>{try{const vv=window.visualViewport,sh=elShell(),nv=document.querySelector(".nav");
+  USO.tela={iw:innerWidth,ih:innerHeight,vv:vv?Math.round(vv.height):null,sw:screen.width,shh:screen.height,shell:sh?Math.round(sh.getBoundingClientRect().height):null,
+    nav:nv?Math.round(nv.getBoundingClientRect().bottom):null,html:Math.round(document.documentElement.getBoundingClientRect().height),st:!!navigator.standalone,segTopo:segTopo(),curto:document.body.classList.contains("curto"),
+    dm:matchMedia("(display-mode: standalone)").matches,ios:(navigator.userAgent.match(/OS (\d+[_\d]*)/)||[])[1]||"",em:new Date().toISOString()};gravarUso()}catch(e){}},2500);
 /* teclado fechado e nenhum campo ativo: se a pagina ficou deslocada, volta ao zero */
 function conferirViewport(){
   sincronizarViewport();

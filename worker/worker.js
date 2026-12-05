@@ -246,7 +246,7 @@ async function gravarVersao(env, atual, d, aparelho) {
 
 /* ---------- Carga pendente ----------
    POST /pendente  (sem senha, até 5 MB)  → guarda UM pacote {sessions, measures, plan, saude...} esperando aplicação.
-   POST /pendente/aplicar {hash} (com senha) → confere o SHA-256 do pacote (até 2 h de idade), JUNTA com a versão
+   POST /pendente/aplicar {hash} (com senha) → confere o SHA-256 do pacote (até 48 h de idade), JUNTA com a versão
         atual (sessões por id ou dia+treino, medidas por id/data, Saúde por dia) e grava nova versão. Apaga o pacote.
    Assim uma carga grande entra sem ninguém digitar a senha no navegador: quem aplica é o GitHub Actions. */
 async function sha256(txt) {
@@ -307,7 +307,7 @@ async function aplicarPendente(req, env) {
   const meta = await env.DB.prepare('SELECT partes, hash, recebidoEm FROM pendente_meta WHERE id = 1').first();
   if (!meta) return json(req, { erro: 'nada pendente' }, 404);
   if (!hash || (hash !== meta.hash && hash !== 'ultimo')) return json(req, { erro: 'hash não confere', recebidoEm: meta.recebidoEm }, 409);
-  if (Date.now() - Date.parse(meta.recebidoEm) > 2 * 3600e3) return json(req, { erro: 'pacote velho' }, 410);
+  if (Date.now() - Date.parse(meta.recebidoEm) > 48 * 3600e3) return json(req, { erro: 'pacote velho' }, 410);
   const { results } = await env.DB.prepare('SELECT conteudo FROM pendente_partes ORDER BY parte').all();
   const novo = JSON.parse(results.map((r) => r.conteudo).join(''));
   const atual = await versaoAtual(env);
