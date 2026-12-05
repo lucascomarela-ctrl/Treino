@@ -377,6 +377,15 @@ body.prog #app{padding-top:14px}
 .lrow .tx b{font-size:15px}
 .lrow .tx small{font-size:12.5px;line-height:1.4;color:var(--dim)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ---------- Saúde ---------- */
+.stit{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--tx2)}
+.stit .ico{color:var(--acc)}
+.spass{margin:12px 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.45;color:var(--tx2)}
+.sbar{height:10px;border-radius:99px;background:var(--card2);overflow:hidden;margin:16px 0 8px}
+.sbar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
+.sdt{display:block;font-size:12px;color:var(--faint);margin-top:1px}
+.swatch{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:12.5px;color:var(--dim)}
+.swatch b{font-family:var(--fd);font-weight:600;color:var(--tx2)}
 </style>
 </head>
 <body>
@@ -439,7 +448,10 @@ const ICO={
   spark:'<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/>',
   pencil:'<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
   alert:'<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
-  arrow:'<path d="M5 12h14"/><path d="m13 5 7 7-7 7"/>'
+  arrow:'<path d="M5 12h14"/><path d="m13 5 7 7-7 7"/>',
+  chevL:'<path d="m15 18-6-6 6-6"/>',
+  heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'
 };
 const ic=(n,s=20,sw=2)=>`<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]||""}</svg>`;
 const icMais=`<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>`;
@@ -557,7 +569,84 @@ const fmtDur=s=>s<3600?`${Math.max(1,Math.round(s/60))} min`:`${fmt1(s/3600)} h`
 const KEY="gym-app-standalone-v1";
 let DB={sessions:[],measures:[],plan:null};
 try{const raw=localStorage.getItem(KEY);if(raw){const j=JSON.parse(raw);if(Array.isArray(j.sessions))DB=j}}catch(e){}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){flash("Aviso: não consegui salvar no aparelho")}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){flash("Aviso: não consegui salvar no aparelho")}agendarNuvem()}
+
+/* ======================= nuvem (05/12/2026) =======================
+   Todos os dados (sessões, medidas, plano, saúde) ficam no servidor do Treino (Cloudflare D1), com o
+   mesmo endereço e senha da busca do Saúde. O aparelho guarda só uma cópia para abrir rápido e funcionar
+   sem internet; cada mudança sobe sozinha alguns segundos depois. Ao abrir, o app traz a versão da nuvem.
+   Se dois aparelhos gravarem ao mesmo tempo, as sessões e medidas dos dois são juntadas (nada se perde).
+   O servidor guarda as 10 últimas versões. */
+const NUVEM_KEY="treino-nuvem-v1";
+let NUV={};try{NUV=JSON.parse(localStorage.getItem(NUVEM_KEY)||"{}")||{}}catch(e){}
+const gravarNuv=()=>{try{localStorage.setItem(NUVEM_KEY,JSON.stringify(NUV))}catch(e){}};
+function nuvemCfg(){
+  let c={};try{c=JSON.parse(localStorage.getItem("treino-saude-cfg-v1")||"{}")||{}}catch(e){}
+  return c.token?{url:(c.url||"https://treino.lucas-comarela.workers.dev").replace(/\/+$/,""),token:c.token}:null;
+}
+let tNuv=null, nuvOcupada=false, nuvDeNovo=false;
+function agendarNuvem(){NUV.sujo=true;gravarNuv();clearTimeout(tNuv);tNuv=setTimeout(()=>enviarNuvem(),3000)}
+function juntarDados(loc,nuv){
+  const porId=(a,b)=>{const m=new Map();for(const x of (b||[]))m.set(x.id,x);for(const x of (a||[]))m.set(x.id,x);return [...m.values()]};
+  return{...nuv,...loc,sessions:porId(loc.sessions,nuv.sessions).sort((x,y)=>String(y.data).localeCompare(String(x.data))),
+    measures:porId(loc.measures,nuv.measures).sort((x,y)=>String(y.data).localeCompare(String(x.data))),
+    plan:loc.plan||nuv.plan,patches:[...new Set([...(nuv.patches||[]),...(loc.patches||[])])],saude:loc.saude||nuv.saude};
+}
+function aplicarDadosNuvem(d){
+  DB={sessions:d.sessions||[],measures:d.measures||[],plan:d.plan||null,patches:d.patches||[]};
+  if(d.saude&&d.saude.v===1&&d.saude.dias){SAU=d.saude;try{localStorage.setItem("treino-saude-v1",JSON.stringify(SAU))}catch(e){}}
+  normalizeAll();try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
+}
+async function nuvemFetch(c,caminho,op){
+  const r=await fetch(c.url+caminho,{...op,headers:{Authorization:"Bearer "+c.token,...(op&&op.body?{"Content-Type":"application/json"}:{})}});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401)throw new Error("senha recusada pelo servidor");
+  return{r,j};
+}
+async function enviarNuvem(){
+  const c=nuvemCfg();if(!c)return;
+  if(nuvOcupada){nuvDeNovo=true;return}
+  nuvOcupada=true;clearTimeout(tNuv);
+  try{
+    let base=NUV.versao==null?null:NUV.versao, juntou=false;
+    if(NUV.substituir){const {j}=await nuvemFetch(c,"/dados/versoes");base=j.versoes&&j.versoes[0]?j.versoes[0].versao:null}
+    for(let t=0;t<3;t++){
+      const {r,j}=await nuvemFetch(c,"/dados",{method:"POST",body:JSON.stringify({dados:exportPayload(),base,aparelho:navigator.userAgent.slice(0,80)})});
+      if(r.status===409&&j.dados){aplicarDadosNuvem(juntarDados(exportPayload(),j.dados));base=j.versao;juntou=true;continue}
+      if(!r.ok)throw new Error(j.erro||("servidor respondeu "+r.status));
+      Object.assign(NUV,{versao:j.versao,gravadoEm:j.gravadoEm,sujo:false,substituir:false,erro:null});gravarNuv();
+      if(juntou)render();
+      return true;
+    }
+  }catch(e){NUV.erro=String(e&&e.message||e);gravarNuv()}
+  finally{nuvOcupada=false;if(nuvDeNovo){nuvDeNovo=false;enviarNuvem()}}
+}
+async function puxarNuvem(){
+  const c=nuvemCfg();if(!c||nuvOcupada)return;
+  if(NUV.sujo||NUV.substituir)return enviarNuvem();
+  try{
+    const v=await nuvemFetch(c,"/dados/versoes");
+    const ult=v.j.versoes&&v.j.versoes[0];
+    if(!ult){if(DB.sessions.length)await enviarNuvem();return}
+    NUV.checado=new Date().toISOString();
+    if(ult.versao===NUV.versao){NUV.erro=null;gravarNuv();return}
+    const {r,j}=await nuvemFetch(c,"/dados");
+    if(!r.ok||!j.dados)throw new Error(j.erro||("servidor respondeu "+r.status));
+    if(NUV.versao==null&&DB.sessions.length){
+      /* primeira vez neste aparelho com dados dos dois lados: junta e sobe */
+      aplicarDadosNuvem(juntarDados(exportPayload(),j.dados));NUV.versao=j.versao;gravarNuv();render();await enviarNuvem();return;
+    }
+    aplicarDadosNuvem(j.dados);Object.assign(NUV,{versao:j.versao,gravadoEm:j.gravadoEm,erro:null});gravarNuv();render();
+  }catch(e){NUV.erro=String(e&&e.message||e);gravarNuv()}
+}
+window.sincronizarAgora=async()=>{flash("Sincronizando…");if(NUV.sujo)await enviarNuvem();else await puxarNuvem();
+  flash(NUV.erro?"Não consegui: "+NUV.erro:"Nuvem em dia ✓");render()};
+function statusNuvem(){
+  if(!nuvemCfg())return`<div class="aviso">${ic("alert",20)}<span>Nuvem desligada: falta a senha do servidor (tela Saúde > Busca automática).</span></div>`;
+  const q=NUV.gravadoEm?`${brDate(isoD(Date.parse(NUV.gravadoEm)))} ${new Date(NUV.gravadoEm).toTimeString().slice(0,5)}`:"ainda não";
+  return NUV.erro?`<div class="aviso">${ic("alert",20)}<span>Nuvem com erro: ${esc(NUV.erro)}. Os dados seguem salvos aqui e sobem quando a conexão voltar.</span></div>`
+    :`<div class="sub" style="margin-top:12px">${NUV.sujo?"Enviando mudanças para a nuvem…":`Tudo salvo na nuvem · última gravação ${q} (versão ${NUV.versao||"-"})`}</div>`;
+}
 function normalizeAll(){for(const s of DB.sessions)for(const ex of (s.exercicios||[]))ex.nome=normNome(ex.nome)}
 normalizeAll();
 
@@ -633,7 +722,7 @@ const fmtSet=(nome,x)=>`${fmt1(num(x.carga)||0)}×${x.reps}${ehTempo(nome)&&x.re
 const tonelagemSessao=s=>(s.exercicios||[]).reduce((a,ex)=>a+(ex.sets||[]).reduce((b,x)=>x.warm?b:b+kgDe(ex.nome,x.carga)*repsVol(ex.nome,x.reps),0),0);
 
 /* ============================ import / export ============================ */
-function exportPayload(){return{app:"gym-tracker",exportedAt:new Date().toISOString(),sessions:DB.sessions,measures:DB.measures,plan:DB.plan,patches:DB.patches||[],uso:USO}}
+function exportPayload(){return{app:"gym-tracker",exportedAt:new Date().toISOString(),sessions:DB.sessions,measures:DB.measures,plan:DB.plan,patches:DB.patches||[],uso:USO,...(SAU?{saude:SAU}:{})}}
 function download(name,text,type="application/json"){
   const blob=new Blob([text],{type});const url=URL.createObjectURL(blob);
   const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
@@ -654,9 +743,10 @@ async function importFile(file){
     if(p)DB.plan=p;
     DB.patches=Array.isArray(j.patches)?j.patches:[];
     /* o registro de uso viaja junto no backup: ao restaurar num aparelho novo, continua */
+    if(j.saude&&j.saude.v===1&&j.saude.dias){SAU=j.saude;salvarSaude()}
     if(j.uso&&j.uso.v===1&&(j.uso.aberturas||0)>=(USO.aberturas||0))USO=Object.assign(usoVazio(),j.uso);
     registrarUso("importar_backup",{sessoes:DB.sessions.length});gravarUso();
-    normalizeAll();aplicarPatches();persist();render();
+    NUV.substituir=true;normalizeAll();aplicarPatches();persist();render();
     flash(`Backup importado ✓ (${DB.sessions.length} sessões${Array.isArray(m)?`, ${m.length} medidas`:""})`);
   }catch(e){flash("Não consegui ler esse arquivo .json")}
 }
@@ -1525,6 +1615,7 @@ function vHist(){
       const efet=(s.exercicios||[]).reduce((a,ex)=>a+(ex.sets||[]).filter(x=>!x.warm).length,0);
       h+=`<div class="sdet"><div class="exl">${(s.exercicios||[]).map(ex=>`<div class="exr"><span>${esc(ex.nome)}</span><b>${esc((ex.sets||[]).map(x=>`${x.warm?"AQ ":""}${fmtSet(ex.nome,x)}`).join(" · "))}</b></div>`).join("")}</div>
         ${s.obs?`<div class="sub" style="font-style:italic;margin-top:8px">"${esc(s.obs)}"</div>`:""}
+        ${watchSessaoHTML(s.data)}
         <div class="sfoot"><small>${efet} séries efetivas · aquecimento fora da conta</small>
           <button class="btn-danger btn-sm" style="display:inline-flex;align-items:center;gap:6px" onclick="event.stopPropagation();apagarSess(${DB.sessions.indexOf(s)})">${ic("trash",15)}Apagar</button></div></div>`;
     }
@@ -1891,12 +1982,14 @@ window.apagarMed=i=>{
 /* ============================ aba Backup ============================ */
 function vBkp(){
   const dias=USO.ultimoBackup?diasDesde(USO.ultimoBackup):null, quando=USO.ultimoBackup?brDate(isoD(Date.parse(USO.ultimoBackup))):"";
-  return `<h1>Backup</h1><div class="sub">Os dados vivem só no Safari deste iPhone</div>
+  return `<h1>Backup</h1><div class="sub">Os dados ficam na nuvem do Treino e numa cópia neste aparelho</div>
   <div class="card">
     <div class="stat3"><div><b>${DB.sessions.length}</b><small>sessões</small></div><div><b>${DB.measures.length}</b><small>medidas</small></div><div><b>${((DB.plan&&DB.plan.treinos)||[]).length}</b><small>treinos no plano</small></div></div>
     ${dias==null?`<div class="aviso">${ic("alert",20)}<span>Nenhum backup exportado por este app ainda. Exporte um para ter uma cópia fora do aparelho.</span></div>`
       :dias>=14?`<div class="aviso">${ic("alert",20)}<span>Último backup exportado há <b>${dias} dias</b>, em ${quando}.</span></div>`
       :`<div class="sub" style="margin-top:12px">Último backup exportado em ${quando} (há ${dias} dia${dias===1?"":"s"}).</div>`}
+    ${statusNuvem()}
+    <button class="btn-g btn-w" style="margin-top:10px" onclick="sincronizarAgora()">Sincronizar agora</button>
   </div>
   <div class="card">
     <div class="acao"><span class="ic">${ic("down",20)}</span><div class="tx"><b>Exportar backup</b><small>Arquivo .json com sessões, medidas, plano e registro de uso. Guarde no iCloud Drive.</small></div></div>
@@ -2016,8 +2109,16 @@ function vInicio(){
     ${tile("dash","evol","Evolução",`${n30} treino${n30===1?"":"s"} nos últimos 30 dias`)}
     ${tile("med","med","Medidas",mU?`${mU.peso!=null?fmt1(mU.peso)+" kg":""}${mU.gordura!=null?` · ${fmt1(mU.gordura)}%`:""} em ${brDate(mU.data)}`:"nenhum registro ainda")}
     ${tile("bkp","bkp","Backup",USO.ultimoBackup?`último há ${diasDesde(USO.ultimoBackup)} dia${diasDesde(USO.ultimoBackup)===1?"":"s"}`:"nenhum backup exportado ainda")}
+    ${tileSaude()}
   </div>`;
   return h;
+}
+function tileSaude(){
+  if(!SAU)return `<button class="htile" onclick="irPara('saude')"><span class="ic">${ic("heart",19)}</span><b>Saúde</b><small>trazer sono, calorias e treinos do Apple Saúde</small></button>`;
+  const ks=Object.keys(SAU.dias).sort();let s=null,k=null;
+  for(let i=ks.length-1;i>=0&&i>=ks.length-7;i--){const d=SAU.dias[ks[i]];if(!s&&d.sono&&d.sono.total)s=d.sono;if(!k&&d.kcalAtiva!=null)k=d}
+  const p=[];if(s)p.push(`sono ${hMin(s.total)}`);if(k)p.push(`${milhar((k.kcalAtiva||0)+(k.kcalRepouso||0))} kcal`);
+  return `<button class="htile" onclick="irPara('saude')"><span class="ic">${ic("heart",19)}</span><b>Saúde</b><small>${p.length?p.join(" · "):"ver dados do Apple Saúde"} · até ${brDate(SAU.ate).slice(0,5)}</small></button>`;
 }
 window.irPara=id=>{TAB=id;render()};
 window.iniciarTreino=i=>{
@@ -2065,11 +2166,457 @@ function carregarEstadoUI(){
   return true;
 }
 
+/* ==================== Apple Saúde: leitor do arquivo exportado ====================
+   O Saúde do iPhone exporta tudo num .zip (exportar.zip / export.zip) com um XML
+   que pode passar de 1 GB. O leitor anda pelo arquivo em pedaços, sem carregar
+   tudo na memória, e guarda só o resumo por dia: passos, gasto calórico,
+   exercício, sono (com fases), coração, peso e a lista de treinos.
+   Quando o mesmo dado vem de mais de uma origem (iPhone e Watch), fica a origem
+   com o maior total do dia, para não contar em dobro.                         */
+function LeitorSaude(){
+  const Q={StepCount:"passos",ActiveEnergyBurned:"kcalAtiva",BasalEnergyBurned:"kcalRepouso",AppleExerciseTime:"exercicioMin",
+    DistanceWalkingRunning:"km",RestingHeartRate:"fcRepouso",HeartRateVariabilitySDNN:"vfc",VO2Max:"vo2max",
+    BodyMass:"peso",BodyFatPercentage:"gorduraPct",LeanBodyMass:"massaMagra"};
+  const SOMA={passos:1,kcalAtiva:1,kcalRepouso:1,exercicioMin:1,km:1};
+  const ETAPA={HKCategoryValueSleepAnalysisAsleepCore:"leve",HKCategoryValueSleepAnalysisAsleepDeep:"profundo",
+    HKCategoryValueSleepAnalysisAsleepREM:"rem",HKCategoryValueSleepAnalysisAsleepUnspecified:"dormindo",
+    HKCategoryValueSleepAnalysisAsleep:"dormindo",HKCategoryValueSleepAnalysisAwake:"acordado",HKCategoryValueSleepAnalysisInBed:"cama"};
+  const somas={}, medias={}, ultimos={}, resumoAtiv={}, sono=[], treinos=[];
+  let atual=null, buf="", n=0;
+  const attrs=s=>{const o={},re=/([\w:]+)="([^"]*)"/g;let m;while((m=re.exec(s)))o[m[1]]=m[2];return o};
+  /* "2024-01-01 23:10:00 -0300" -> {ms absoluto, local "AAAA-MM-DDTHH:MM", msLocal} */
+  const quando=s=>{const m=/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) ?([+-])(\d\d)(\d\d)/.exec(s||"");if(!m)return null;
+    const loc=Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]), off=(m[7]==="-"?-1:1)*(+m[8]*60+ +m[9])*60000;
+    return{ms:loc-off,loc,txt:`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}`}};
+  const kcal=(v,u)=>u==="kJ"?v/4.184:v;
+  const fonteDe=a=>(a.sourceName||"?");
+  function registro(a){
+    const t=a.type||"";
+    if(t==="HKCategoryTypeIdentifierSleepAnalysis"){
+      const e=ETAPA[a.value];if(!e)return;const i=quando(a.startDate),f=quando(a.endDate);if(!i||!f||f.ms<=i.ms)return;
+      sono.push([i.ms,f.ms,e,fonteDe(a),i.loc,f.loc]);return;
+    }
+    const k=Q[t.replace("HKQuantityTypeIdentifier","")];if(!k)return;
+    let v=parseFloat(a.value);if(!isFinite(v))return;
+    const u=a.unit||"";
+    if(k==="kcalAtiva"||k==="kcalRepouso")v=kcal(v,u);
+    else if(k==="km"){if(u==="mi")v*=1.609344;else if(u==="m")v/=1000}
+    else if(k==="peso"){if(u==="lb")v*=0.45359237;else if(u==="g")v/=1000}
+    else if(k==="massaMagra"){if(u==="lb")v*=0.45359237;else if(u==="g")v/=1000}
+    else if(k==="gorduraPct"){if(v<=1)v*=100}
+    const dia=String(a.startDate||"").slice(0,10);if(dia.length<10)return;
+    if(SOMA[k]){const d=(somas[dia]=somas[dia]||{}),c=(d[k]=d[k]||{}),fo=fonteDe(a);c[fo]=(c[fo]||0)+v}
+    else if(k==="fcRepouso"||k==="vfc"){const d=(medias[dia]=medias[dia]||{}),c=(d[k]=d[k]||[0,0]);c[0]+=v;c[1]++}
+    else{const d=(ultimos[dia]=ultimos[dia]||{});const h=a.startDate;if(!d[k]||h>=d[k][1])d[k]=[v,h]}
+  }
+  function abreTreino(a){
+    const i=quando(a.startDate),f=quando(a.endDate);if(!i)return null;
+    let min=parseFloat(a.duration);if(isFinite(min)){if(a.durationUnit==="s")min/=60;else if(a.durationUnit==="hr"||a.durationUnit==="h")min*=60}
+    else min=f?(f.ms-i.ms)/60000:null;
+    let kc=parseFloat(a.totalEnergyBurned);kc=isFinite(kc)?kcal(kc,a.totalEnergyBurnedUnit):null;
+    let km=parseFloat(a.totalDistance);km=isFinite(km)?(a.totalDistanceUnit==="mi"?km*1.609344:a.totalDistanceUnit==="m"?km/1000:km):null;
+    return{inicio:i.txt,ms:i.ms,min:min!=null?Math.round(min):null,tipo:String(a.workoutActivityType||"").replace("HKWorkoutActivityType",""),kcal:kc,km,fcMedia:null,fcMax:null,fonte:fonteDe(a)};
+  }
+  function estatistica(a){
+    if(!atual)return;const t=a.type||"";
+    if(t.endsWith("ActiveEnergyBurned")){const v=parseFloat(a.sum);if(isFinite(v))atual.kcal=kcal(v,a.unit)}
+    else if(t.endsWith("HeartRate")){const m=parseFloat(a.average),x=parseFloat(a.maximum);if(isFinite(m))atual.fcMedia=m;if(isFinite(x))atual.fcMax=x}
+    else if(/Distance/.test(t)&&atual.km==null){const v=parseFloat(a.sum);if(isFinite(v))atual.km=a.unit==="mi"?v*1.609344:a.unit==="m"?v/1000:v}
+  }
+  const RE=/<(\/?)(Record|Workout|WorkoutStatistics|ActivitySummary)\b([^>]*)>/g;
+  function processa(fim){
+    RE.lastIndex=0;let m,ult=0;
+    while((m=RE.exec(buf))){
+      ult=RE.lastIndex;n++;
+      const fecha=m[1]==="/", tag=m[2];
+      if(fecha){if(tag==="Workout"&&atual){treinos.push(atual);atual=null}continue}
+      const corpo=m[3], auto=corpo.endsWith("/");
+      if(tag==="Record"){
+        const p=corpo.indexOf('type="');if(p<0)continue;
+        const tp=corpo.slice(p+6,corpo.indexOf('"',p+6));
+        if(tp!=="HKCategoryTypeIdentifierSleepAnalysis"&&!Q[tp.replace("HKQuantityTypeIdentifier","")])continue;
+        registro(attrs(corpo));
+      }else if(tag==="Workout"){
+        if(atual)treinos.push(atual);
+        atual=abreTreino(attrs(corpo));
+        if(auto&&atual){treinos.push(atual);atual=null}
+      }else if(tag==="WorkoutStatistics")estatistica(attrs(corpo));
+      else if(tag==="ActivitySummary"){
+        const a=attrs(corpo), d=a.dateComponents;if(!d)continue;
+        const e=parseFloat(a.activeEnergyBurned), ex=parseFloat(a.appleExerciseTime), st=parseFloat(a.appleStandHours), g=parseFloat(a.activeEnergyBurnedGoal);
+        resumoAtiv[d]={kcalAtiva:isFinite(e)&&e>0?kcal(e,a.activeEnergyBurnedUnit):null,exercicioMin:isFinite(ex)&&ex>0?ex:null,emPeH:isFinite(st)&&st>0?st:null,metaKcal:isFinite(g)&&g>0?kcal(g,a.activeEnergyBurnedUnit):null};
+      }
+    }
+    /* o que sobrou depois da última tag lida pode ser uma tag cortada no meio do pedaço */
+    const lt=buf.lastIndexOf("<");
+    buf=fim?"":buf.slice(lt>=ult?lt:ult);
+  }
+  /* noite = dia em que você acorda (o fim do sono + 6 h decide a data) */
+  function fechaSono(dias){
+    const noites={};
+    for(const [i,f,e,fo,iLoc,fLoc] of sono){
+      const k=new Date(fLoc+6*3600000).toISOString().slice(0,10);
+      const nt=(noites[k]=noites[k]||{}),s=(nt[fo]=nt[fo]||{});(s[e]=s[e]||[]).push([i,f,iLoc,fLoc]);
+    }
+    const uniao=l=>{l.sort((a,b)=>a[0]-b[0]);let tot=0,ci=-1,cf=-1;for(const [i,f] of l){if(i>cf){if(cf>ci)tot+=cf-ci;ci=i;cf=f}else if(f>cf)cf=f}if(cf>ci)tot+=cf-ci;return tot/60000};
+    const hm=loc=>new Date(loc).toISOString().slice(11,16);
+    for(const k in noites){
+      let melhor=null;
+      for(const fo in noites[k]){
+        const s=noites[k][fo], r={fonte:fo};
+        for(const e of ["leve","profundo","rem","dormindo","acordado","cama"])if(s[e])r[e]=Math.round(uniao(s[e]));
+        const dorm=[...(s.leve||[]),...(s.profundo||[]),...(s.rem||[]),...(s.dormindo||[])];
+        r.total=dorm.length?Math.round(uniao(dorm.map(x=>x.slice()))):0;
+        const base=dorm.length?dorm:(s.cama||[]);
+        if(base.length){r.dormiu=hm(Math.min(...base.map(x=>x[2])));r.acordou=hm(Math.max(...base.map(x=>x[3])))}
+        const fases=(r.leve||0)+(r.profundo||0)+(r.rem||0);
+        if(!melhor||r.total>melhor.total||(r.total===melhor.total&&fases>((melhor.leve||0)+(melhor.profundo||0)+(melhor.rem||0))))melhor=r;
+      }
+      if(melhor&&(melhor.total>0||melhor.cama>0))(dias[k]=dias[k]||{}).sono=melhor;
+    }
+  }
+  function resultado(){
+    const dias={}, D=k=>(dias[k]=dias[k]||{});
+    const r1=v=>Math.round(v*10)/10;
+    for(const k in somas)for(const c in somas[k]){const v=Math.max(...Object.values(somas[k][c]));D(k)[c]=c==="km"?r1(v):Math.round(v)}
+    for(const k in resumoAtiv){const a=resumoAtiv[k];
+      if(a.kcalAtiva!=null)D(k).kcalAtiva=Math.round(a.kcalAtiva);
+      if(a.exercicioMin!=null)D(k).exercicioMin=Math.round(a.exercicioMin);
+      if(a.emPeH!=null)D(k).emPeH=Math.round(a.emPeH);
+      if(a.metaKcal!=null)D(k).metaKcal=Math.round(a.metaKcal)}
+    for(const k in medias)for(const c in medias[k]){const [s,q]=medias[k][c];D(k)[c]=Math.round(s/q)}
+    for(const k in ultimos)for(const c in ultimos[k])D(k)[c]=r1(ultimos[k][c][0]);
+    fechaSono(dias);
+    /* treino repetido (Watch + outro app no mesmo horário): fica o mais completo */
+    treinos.sort((a,b)=>a.ms-b.ms);
+    const tr=[];
+    for(const t of treinos){
+      const p=tr[tr.length-1];
+      const nota=x=>(x.kcal!=null?2:0)+(x.fcMedia!=null?1:0);
+      if(p&&Math.abs(t.ms-p.ms)<10*60000){if(nota(t)>nota(p))tr[tr.length-1]=t;continue}
+      tr.push(t);
+    }
+    const lista=tr.map(t=>{const o={inicio:t.inicio,tipo:t.tipo,min:t.min,fonte:t.fonte};
+      if(t.kcal!=null)o.kcal=Math.round(t.kcal);if(t.km!=null)o.km=r1(t.km);
+      if(t.fcMedia!=null)o.fcMedia=Math.round(t.fcMedia);if(t.fcMax!=null)o.fcMax=Math.round(t.fcMax);return o});
+    const ks=Object.keys(dias).sort();
+    return{v:1,importadoEm:new Date().toISOString(),de:ks[0]||null,ate:ks[ks.length-1]||null,dias,treinos:lista};
+  }
+  return{
+    /* amostra vinda do Atalho (pelo servidor): datas ISO 8601, número em português, sono em texto */
+    amostra(ch,ini,fim,valor,fonte,extra){
+      const conv=s=>{const m=/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)(?::(\d\d))?(?:\.\d+)?\s*(Z|[+-]\d\d:?\d\d)?/.exec(String(s||""));if(!m)return null;
+        let off=m[4]||"-03:00";if(off==="Z")off="+00:00";off=off.replace(":","");return `${m[1]} ${m[2]}:${m[3]||"00"} ${off}`};
+      const numBR=v=>{let s=String(v==null?"":v).trim().replace(/[^\d,.\-]/g,"");if(!s)return NaN;
+        /* o Atalho manda ponto como decimal ("210.146" = 210,146 kcal); só trata ponto como milhar se vier vírgula junto */
+        if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");return parseFloat(s)};
+      const a=conv(ini),b=conv(fim)||a;if(!a)return;
+      if(ch==="sono"){
+        const t=String(valor||"").toLowerCase();
+        const e=/profund|deep/.test(t)?"AsleepDeep":/rem/.test(t)?"AsleepREM":/n[úu]cleo|core|leve|light/.test(t)?"AsleepCore":/acordad|awake/.test(t)?"Awake":/cama|bed/.test(t)?"InBed":/dorm|asleep|sleep/.test(t)?"AsleepUnspecified":null;
+        if(e)registro({type:"HKCategoryTypeIdentifierSleepAnalysis",value:"HKCategoryValueSleepAnalysis"+e,startDate:a,endDate:b,sourceName:fonte||"Atalho"});return;
+      }
+      if(ch==="treinos"){
+        const x=extra||{}, qi=quando(a), qf=quando(b);if(!qi)return;
+        let min=numBR(x.duracao);if(!isFinite(min))min=qf&&qf.ms>qi.ms?(qf.ms-qi.ms)/60000:null;else if(min>600)min/=60;
+        const kc=numBR(x.kcal), fc=numBR(x.fcMedia), km=numBR(x.km);
+        treinos.push({inicio:qi.txt,ms:qi.ms,min:min!=null?Math.round(min):null,tipo:tipoTreinoTexto(x.tipo),kcal:isFinite(kc)?kc:null,km:isFinite(km)?km:null,fcMedia:isFinite(fc)?fc:null,fcMax:null,fonte:fonte||"Atalho"});return;
+      }
+      const tipo=Object.keys(Q).find(k=>Q[k]===ch);if(!tipo)return;
+      const v=numBR(valor);if(!isFinite(v))return;
+      /* totais do dia (passos, kcal...) já vêm somados por dia; envios diferentes podem repetir o mesmo dia com início diferente,
+         então cada linha vira uma "origem" própria e o dia fica com a maior, sem somar em dobro */
+      const SOMA_ATALHO={passos:1,kcalAtiva:1,kcalRepouso:1,exercicioMin:1,km:1};
+      registro({type:"HKQuantityTypeIdentifier"+tipo,value:String(v),unit:ch==="km"?"km":ch==="peso"||ch==="massaMagra"?"kg":"",startDate:a,endDate:b,sourceName:(fonte||"Atalho")+(SOMA_ATALHO[ch]?"|"+(++n):"")});
+    },
+    texto(t){buf+=t;if(buf.length>262144)processa(false)},
+    fim(){processa(true);if(atual){treinos.push(atual);atual=null}return resultado()},
+    get tags(){return n}
+  };
+}
+/* lê o .zip (ou o .xml já descompactado) em pedaços e passa o texto ao leitor */
+async function lerArquivoSaude(file,aoProgresso){
+  const leitor=LeitorSaude(), dec=new TextDecoder("utf-8");
+  const total=file.size||1;let lidos=0,achou=false,erro=null;
+  const ehXml=/\.xml$/i.test(file.name||"");
+  let unz=null;
+  if(!ehXml){
+    unz=new fflate.Unzip();unz.register(fflate.UnzipInflate);
+    unz.onfile=f=>{
+      /* o XML principal: exportar.xml / export.xml (o *_cda.xml é outro formato) */
+      if(achou||!/^[^/]*\/?[^/]+\.xml$/i.test(f.name)||/cda/i.test(f.name))return;
+      achou=true;
+      f.ondata=(e,d,fim)=>{if(e){erro=e;return}leitor.texto(dec.decode(d,{stream:!fim}))};
+      f.start();
+    };
+  }
+  const rd=file.stream().getReader();
+  for(;;){
+    const {done,value}=await rd.read();
+    if(done)break;
+    lidos+=value.length;
+    /* pedaços de até 1 MB para a tela continuar respondendo */
+    for(let i=0;i<value.length;i+=1048576){
+      const p=value.subarray(i,i+1048576);
+      if(ehXml)leitor.texto(dec.decode(p,{stream:true}));else unz.push(p);
+      if(erro)throw erro;
+    }
+    if(aoProgresso)await aoProgresso(lidos/total,lidos,total,leitor.tags);
+  }
+  if(ehXml)leitor.texto(dec.decode());else unz.push(new Uint8Array(0),true);
+  if(erro)throw erro;
+  if(!ehXml&&!achou)throw new Error("Não achei o exportar.xml dentro do .zip");
+  return leitor.fim();
+}
+/* ============================ Saúde (Apple Saúde / Fitness) ============================
+   Dados resumidos por dia em "treino-saude-v1", separados do banco de treinos.
+   Carga: arquivo exportado pelo app Saúde (Importar). Envio diário pelo Atalho: próxima etapa. */
+const SAUDE_KEY="treino-saude-v1";
+let SAU=null;
+try{const j=JSON.parse(localStorage.getItem(SAUDE_KEY)||"null");if(j&&j.v===1&&j.dias)SAU=j}catch(e){}
+function salvarSaude(){try{if(SAU)localStorage.setItem(SAUDE_KEY,JSON.stringify(SAU));else localStorage.removeItem(SAUDE_KEY);agendarNuvem();return true}
+  catch(e){flash("Aviso: não coube no armazenamento do aparelho");return false}}
+const TIPO_TREINO={TraditionalStrengthTraining:"Musculação",FunctionalStrengthTraining:"Treino funcional",CoreTraining:"Core",
+  HighIntensityIntervalTraining:"HIIT",Running:"Corrida",Walking:"Caminhada",Hiking:"Trilha",Cycling:"Ciclismo",Swimming:"Natação",
+  Elliptical:"Elíptico",StairClimbing:"Escada",Stairs:"Escadas",Rowing:"Remo",Yoga:"Yoga",Pilates:"Pilates",Flexibility:"Alongamento",
+  MixedCardio:"Cardio misto",CrossTraining:"Cross training",Cooldown:"Desaquecimento",PreparationAndRecovery:"Preparação e recuperação",
+  MindAndBody:"Mente e corpo",Dance:"Dança",Boxing:"Boxe",Kickboxing:"Kickboxing",MartialArts:"Artes marciais",JumpRope:"Pular corda",
+  Soccer:"Futebol",Basketball:"Basquete",Volleyball:"Vôlei",Tennis:"Tênis",Badminton:"Badminton",SurfingSports:"Surfe",
+  WaterSports:"Esportes aquáticos",Other:"Outro"};
+const nomeTipoTreino=t=>TIPO_TREINO[t]||String(t||"Treino").replace(/([a-z])([A-Z])/g,"$1 $2");
+const hMin=m=>{if(m==null||!isFinite(m))return "—";m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?`${h} h${r?` ${String(r).padStart(2,"0")}`:""}`:`${r} min`};
+const milhar=n=>n==null?"—":Math.round(n).toLocaleString("pt-BR");
+const COR_SONO={profundo:"#5B6CF0",leve:"#6DA3C7",rem:"#A78BFA",dormindo:"#6DA3C7"};
+/* treino do Watch no mesmo dia da sessão (para o Histórico) */
+function treinoWatchDoDia(dia){
+  if(!SAU||!SAU.treinos)return null;
+  const l=SAU.treinos.filter(t=>t.inicio.slice(0,10)===dia);
+  if(!l.length)return null;
+  return l.find(t=>/Strength|Core|Functional/.test(t.tipo))||l.sort((a,b)=>(b.min||0)-(a.min||0))[0];
+}
+/* linha do Apple Watch dentro da sessão aberta no Histórico */
+function watchSessaoHTML(dia){
+  const t=treinoWatchDoDia(dia);if(!t)return "";
+  const p=[`<span>${ic("heart",13)} ${esc(nomeTipoTreino(t.tipo))} no Watch</span>`,`<span><b>${hMin(t.min)}</b></span>`];
+  if(t.kcal!=null)p.push(`<span><b>${t.kcal}</b> kcal</span>`);
+  if(t.fcMedia!=null)p.push(`<span>FC média <b>${t.fcMedia}</b>${t.fcMax!=null?` · máx. <b>${t.fcMax}</b>`:""}</span>`);
+  return `<div class="swatch">${p.join("")}</div>`;
+}
+/* barras empilhadas simples (sono por fase, gasto ativo + repouso) */
+function barrasEmp({dias,partes,yFmt=v=>Math.round(v),w=400,h=170}){
+  const pad={l:38,r:8,t:8,b:20};
+  const tot=dias.map(d=>partes.reduce((a,p)=>a+(d[p.k]||0),0));
+  const mx=Math.max(...tot,0);if(!mx)return `<div class="sub">Sem dados no período.</div>`;
+  const {hi,ticks}=scaleY(0,mx,{zero:true});
+  const Y=v=>pad.t+(1-v/hi)*(h-pad.t-pad.b), bwA=(w-pad.l-pad.r)/dias.length, bw=Math.max(2,bwA*0.68);
+  let o=`<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block">`;
+  for(const v of ticks){const y=Y(v);o+=`<line x1="${pad.l}" x2="${w-pad.r}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 3"/><text x="${pad.l-5}" y="${y+4}" text-anchor="end" fill="var(--faint)" font-size="11.5">${esc(yFmt(v))}</text>`}
+  dias.forEach((d,i)=>{let acc=0;const x=pad.l+i*bwA+(bwA-bw)/2;
+    for(const p of partes){const v=d[p.k]||0;if(!v)continue;const y1=Y(acc),y2=Y(acc+v);o+=`<rect x="${x}" y="${y2}" width="${bw}" height="${Math.max(0,y1-y2)}" fill="${p.cor}"/>`;acc+=v}});
+  const lab=(t,i,a)=>`<text x="${pad.l+i*bwA+bwA/2}" y="${h-5}" text-anchor="${a}" fill="var(--faint)" font-size="11.5">${esc(t)}</text>`;
+  const n=dias.length, passo=Math.max(1,Math.ceil(n/5));
+  dias.forEach((d,i)=>{if(i%passo&&i!==n-1)return;o+=lab(brDate(d.dia).slice(0,5),i,i===0?"start":i===n-1?"end":"middle")});
+  return o+"</svg>";
+}
+const mediaDe=(l,k)=>{const v=l.map(d=>d[k]).filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+function vSaude(){
+  const voltar=`<button class="btn-g btn-sm" style="border:none;padding:6px 2px;color:var(--acc-tx);display:inline-flex;align-items:center;gap:4px" onclick="irPara('inicio')">${ic("chevL",16,2.4)}Início</button>`;
+  const entrada=`<input id="fileSaude" type="file" accept=".zip,.xml,application/zip,text/xml" style="display:none" onchange="if(this.files[0])importarSaude(this.files[0]);this.value=''">`;
+  const passos=`<ol class="spass">
+      <li>Abra o app <b>Saúde</b> e toque na sua foto (canto superior direito).</li>
+      <li>Role até o fim e toque em <b>Exportar todos os dados de saúde</b>. Confirme e aguarde (pode levar alguns minutos).</li>
+      <li>Na tela de compartilhar, escolha <b>Salvar em Arquivos</b> (por exemplo em iCloud Drive ou No meu iPhone).</li>
+      <li>Volte aqui, toque em <b>Escolher arquivo</b> e selecione o <b>exportar.zip</b>.</li></ol>
+    <div class="sub" style="line-height:1.5">O arquivo é lido aqui mesmo no iPhone. Nada é enviado para a internet; o app guarda só o resumo de cada dia.</div>`;
+  if(!SAU)return `${voltar}<h1>Saúde</h1><div class="sub">Sono, gasto calórico, passos e treinos do Apple Watch</div>
+    <div class="card"><div class="acao"><span class="ic">${ic("heart",20)}</span><div class="tx"><b>Trazer os dados do Apple Saúde</b><small>Funciona com o arquivo que o próprio Saúde exporta.</small></div></div>
+    ${passos}<button class="btn-p btn-w" style="min-height:52px;margin-top:14px" onclick="document.getElementById('fileSaude').click()">Escolher arquivo</button>
+    <button class="btn-g btn-w" style="min-height:48px;margin-top:8px" onclick="configurarSaude()">Configurar busca automática</button></div>${entrada}`;
+  const P=UI.saudePer||30, fim=SAU.ate||todayISO();
+  const dias=[];for(let i=P-1;i>=0;i--){const iso=isoD(ts(fim)-i*DAY);dias.push(Object.assign({dia:iso},SAU.dias[iso]||{}))}
+  const ds=dias.map(d=>Object.assign({dia:d.dia},d.sono||{}));
+  const dsH=ds.map(d=>({dia:d.dia,profundo:(d.profundo||0)/60,leve:(d.leve||0)/60,dormindo:(d.dormindo||0)/60,rem:(d.rem||0)/60}));
+  const comSono=ds.filter(d=>d.total>0);
+  const mSono=mediaDe(comSono,"total"), mProf=mediaDe(comSono,"profundo"), mRem=mediaDe(comSono,"rem");
+  const minutos=hhmm=>{if(!hhmm)return null;let [h,m]=hhmm.split(":").map(Number);let v=h*60+m;if(v<12*60)v+=1440;return v};
+  const mDorm=mediaDe(comSono.map(d=>({v:minutos(d.dormiu)})),"v"), mAcord=mediaDe(comSono.map(d=>({v:minutos(d.acordou)})),"v");
+  const relog=v=>v==null?"—":`${String(Math.floor(v/60)%24).padStart(2,"0")}:${String(Math.round(v%60)).padStart(2,"0")}`;
+  const mAt=mediaDe(dias,"kcalAtiva"), mRep=mediaDe(dias,"kcalRepouso"), mPas=mediaDe(dias,"passos"), mEx=mediaDe(dias,"exercicioMin"), mKm=mediaDe(dias,"km");
+  const metaOk=dias.filter(d=>d.metaKcal&&d.kcalAtiva>=d.metaKcal).length, comMeta=dias.filter(d=>d.metaKcal).length;
+  const ult=k=>{for(let i=dias.length-1;i>=0;i--)if(dias[i][k]!=null)return dias[i];const t=Object.keys(SAU.dias).sort().reverse().find(x=>SAU.dias[x][k]!=null);return t?Object.assign({dia:t},SAU.dias[t]):null};
+  const uFc=ult("fcRepouso"), uVfc=ult("vfc"), uVo2=ult("vo2max"), uPeso=ult("peso");
+  const ini=dias[0].dia, tr=(SAU.treinos||[]).filter(t=>t.inicio.slice(0,10)>=ini&&t.inicio.slice(0,10)<=fim).sort((a,b)=>b.inicio.localeCompare(a.inicio));
+  const trMin=tr.reduce((a,t)=>a+(t.min||0),0), trKcal=tr.reduce((a,t)=>a+(t.kcal||0),0);
+  const linha=(k,cor,fmt)=>{const pts=dias.map((d,i)=>[i,d[k]]).filter(p=>p[1]!=null);return pts.length>1?chart({xs:dias.map(d=>d.dia),xLabels:dias.map(d=>brDate(d.dia).slice(0,5)),yFmt:fmt||(v=>Math.round(v)),series:[{pts,color:cor,dots:P<=30}],h:150}):""};
+  let h=`${voltar}<h1>Saúde</h1><div class="sub">Do Apple Saúde · dados até ${brDate(fim)}${SAU.importadoEm?` · arquivo importado em ${brDate(isoD(Date.parse(SAU.importadoEm)))}`:""}</div>
+  ${statusBuscaSaude()}
+
+  <div class="chips" style="margin-top:12px">${[[7,"7 dias"],[30,"30 dias"],[90,"90 dias"],[365,"1 ano"]].map(([v,l])=>`<button class="chip ${P===v?"on":""}" onclick="UI.saudePer=${v};render()">${l}</button>`).join("")}</div>
+
+  <div class="card"><div class="ch"><b class="stit">${ic("moon",17)}Sono</b><span class="tag">${comSono.length} noite${comSono.length===1?"":"s"} com registro</span></div>
+    <div class="stat3"><div><b>${hMin(mSono)}</b><small>média por noite</small></div><div><b>${relog(mDorm)}</b><small>dormiu</small></div><div><b>${relog(mAcord)}</b><small>acordou</small></div></div>
+    ${barrasEmp({dias:dsH,partes:[{k:"profundo",cor:COR_SONO.profundo},{k:"leve",cor:COR_SONO.leve},{k:"dormindo",cor:COR_SONO.dormindo},{k:"rem",cor:COR_SONO.rem}],yFmt:v=>fmt1(v)+"h"})}
+    ${legend([[COR_SONO.profundo,"Profundo"],[COR_SONO.leve,"Leve"],[COR_SONO.rem,"REM"]])}
+    ${mProf!=null||mRem!=null?`<div class="sub" style="margin-top:6px">Média de sono profundo ${hMin(mProf)} e REM ${hMin(mRem)}.</div>`:""}</div>
+
+  <div class="card"><div class="ch"><b class="stit">${ic("flame",17)}Gasto calórico</b><span class="tag">média por dia</span></div>
+    <div class="stat3"><div><b>${milhar(mAt)}</b><small>kcal ativas</small></div><div><b>${milhar(mRep)}</b><small>kcal em repouso</small></div><div><b>${milhar((mAt||0)+(mRep||0)||null)}</b><small>kcal no total</small></div></div>
+    ${barrasEmp({dias,partes:[{k:"kcalRepouso",cor:"var(--card3)"},{k:"kcalAtiva",cor:"var(--acc)"}],yFmt:v=>v>=1000?fmt1(v/1000)+"k":Math.round(v)})}
+    ${legend([["var(--acc)","Ativa"],["var(--card3)","Repouso"]])}
+    ${comMeta?`<div class="sub" style="margin-top:6px">Meta de movimento batida em ${metaOk} de ${comMeta} dias.</div>`:""}</div>
+
+  <div class="card"><div class="ch"><b class="stit">${ic("evol",17)}Atividade</b><span class="tag">média por dia</span></div>
+    <div class="stat3"><div><b>${milhar(mPas)}</b><small>passos</small></div><div><b>${mEx==null?"—":Math.round(mEx)}</b><small>min de exercício</small></div><div><b>${fmt1(mKm)}</b><small>km a pé</small></div></div>
+    ${chart({xs:dias.map(d=>d.dia),xLabels:dias.map(d=>brDate(d.dia).slice(0,5)),bars:{vals:dias.map(d=>d.passos??null),color:"var(--green)"},yFmt:v=>v>=1000?fmt1(v/1000)+"k":Math.round(v),h:150})}</div>
+
+  <div class="card"><div class="ch"><b class="stit">${ic("heart",17)}Coração e condicionamento</b></div>
+    <div class="stat3"><div><b>${uFc?uFc.fcRepouso:"—"}</b><small>FC de repouso${uFc?` · ${brDate(uFc.dia).slice(0,5)}`:""}</small></div><div><b>${uVfc?uVfc.vfc:"—"}</b><small>VFC (ms)${uVfc?` · ${brDate(uVfc.dia).slice(0,5)}`:""}</small></div><div><b>${uVo2?fmt1(uVo2.vo2max):"—"}</b><small>VO₂ máx.${uVo2?` · ${brDate(uVo2.dia).slice(0,5)}`:""}</small></div></div>
+    ${linha("fcRepouso","var(--red)")}</div>
+
+  <div class="card"><div class="ch"><b class="stit">${ic("treino",17)}Treinos do Watch</b><span class="tag">${tr.length} no período</span></div>
+    ${tr.length?`<div class="sub">${hMin(trMin)} no total · ${milhar(trKcal)} kcal ativas</div>
+    <div class="exl" style="margin-top:10px">${tr.slice(0,UI.saudeQtd||8).map(t=>`<div class="exr"><span>${esc(nomeTipoTreino(t.tipo))}<small class="sdt">${DIAS_S[new Date(ts(t.inicio.slice(0,10))).getDay()]}, ${brDate(t.inicio.slice(0,10)).slice(0,5)} · ${t.inicio.slice(11,16)}</small></span>
+      <b>${hMin(t.min)}${t.kcal!=null?` · ${t.kcal} kcal`:""}${t.fcMedia!=null?` · ${t.fcMedia} bpm`:""}</b></div>`).join("")}</div>
+    ${tr.length>(UI.saudeQtd||8)?`<button class="btn-g btn-w" style="margin-top:8px" onclick="UI.saudeQtd=(UI.saudeQtd||8)+20;render()">Mostrar mais</button>`:""}`
+    :`<div class="sub">Nenhum treino registrado no Watch neste período.</div>`}</div>
+
+  ${uPeso?`<div class="card"><div class="ch"><b class="stit">${ic("med",17)}Peso no Saúde</b><span class="tag">${brDate(uPeso.dia)}</span></div>
+    <div class="stat3"><div><b>${fmt1(uPeso.peso)}</b><small>kg</small></div>${uPeso.gorduraPct!=null?`<div><b>${fmt1(uPeso.gorduraPct)}%</b><small>gordura</small></div>`:""}${uPeso.massaMagra!=null?`<div><b>${fmt1(uPeso.massaMagra)}</b><small>kg de massa magra</small></div>`:""}</div>
+    ${linha("peso","var(--blue)",v=>fmt1(v))}
+    <div class="sub" style="margin-top:6px">Só para consulta: a aba Medidas continua sendo a sua referência.</div></div>`:""}
+
+  <span class="secl">Dados</span>
+  <div class="card" style="padding:2px 16px">
+    <button class="lrow" onclick="configurarSaude()"><span class="ic">${ic("rep",20)}</span>
+      <span class="tx"><b>Busca automática do iPhone</b><small>${SAUCFG.url&&SAUCFG.token?"Ligada · o app busca sozinho ao abrir":"Desligada · precisa do Atalho e do servidor"}</small></span>${ic("chevR",18)}</button>
+    ${SAUCFG.url&&SAUCFG.token?`<button class="lrow" onclick="buscarSaudeAgora()"><span class="ic">${ic("down",20)}</span>
+      <span class="tx"><b>Buscar agora</b><small>Traz o que o Atalho enviou desde a última vez</small></span>${ic("chevR",18)}</button>`:""}
+    <button class="lrow" onclick="document.getElementById('fileSaude').click()"><span class="ic">${ic("upl",20)}</span>
+      <span class="tx"><b>Atualizar com um arquivo novo</b><small>Exporte de novo no Saúde e escolha o exportar.zip</small></span>${ic("chevR",18)}</button>
+    <button class="lrow" onclick="comoExportarSaude()"><span class="ic">${ic("alert",20)}</span>
+      <span class="tx"><b>Como exportar do Saúde</b><small>Passo a passo no iPhone</small></span>${ic("chevR",18)}</button>
+    <button class="lrow" onclick="apagarSaude()"><span class="ic" style="color:var(--red)">${ic("trash",20)}</span>
+      <span class="tx"><b>Apagar dados do Saúde</b><small>Remove só estes dados; treinos e medidas não mudam</small></span>${ic("chevR",18)}</button>
+  </div>${entrada}`;
+  window.__passosSaude=passos;
+  return h;
+}
+window.comoExportarSaude=()=>openModal(`<h2>Como exportar do Saúde</h2>${window.__passosSaude||""}`,[{label:"Entendi",cls:"btn-p",esc:true}]);
+window.apagarSaude=()=>openModal(`<h2>Apagar dados do Saúde?</h2><div class="sub" style="line-height:1.5">Remove sono, gasto calórico, passos e treinos do Watch deste aparelho. Seus treinos e medidas continuam. Você pode importar de novo quando quiser.</div>`,
+  [{label:"Cancelar",cls:"btn-g",esc:true},{label:"Apagar",cls:"btn-del",fn:()=>{SAU=null;salvarSaude();registrarUso("saude_apagar");flash("Dados do Saúde apagados");render()}}]);
+/* fflate (descompactar .zip) só é baixado na hora de importar */
+function carregarFflate(){
+  if(window.fflate)return Promise.resolve();
+  return new Promise((ok,falha)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js";
+    s.onload=()=>window.fflate?ok():falha(new Error("fflate"));s.onerror=()=>falha(new Error("sem internet para abrir o .zip"));document.head.appendChild(s)});
+}
+/* nome do tipo de treino que o Atalho manda em português -> chave usada na tela */
+function tipoTreinoTexto(t){
+  const s=String(t||"").toLowerCase();
+  if(/for[çc]a tradicional|muscula|strength/.test(s))return /funcional|functional/.test(s)?"FunctionalStrengthTraining":"TraditionalStrengthTraining";
+  const m=[[/funcional/,"FunctionalStrengthTraining"],[/core/,"CoreTraining"],[/hiit|alta intensidade/,"HighIntensityIntervalTraining"],[/corrida|running/,"Running"],
+    [/caminhada|walking/,"Walking"],[/trilha|hiking/,"Hiking"],[/ciclismo|bike|cycling/,"Cycling"],[/nata[çc][ãa]o|swim/,"Swimming"],[/el[íi]ptic/,"Elliptical"],
+    [/escada|stair/,"StairClimbing"],[/remo|rowing/,"Rowing"],[/yoga|ioga/,"Yoga"],[/pilates/,"Pilates"],[/alongamento|flexib/,"Flexibility"],
+    [/cardio misto|mixed/,"MixedCardio"],[/desaquec|cooldown/,"Cooldown"],[/futebol|soccer/,"Soccer"],[/t[êe]nis/,"Tennis"],[/dan[çc]a/,"Dance"]];
+  for(const [re,k] of m)if(re.test(s))return k;
+  return t?String(t):"Other";
+}
+/* ---------- busca automática: o Atalho do iPhone envia ao servidor; o app busca de lá ---------- */
+const SAUDE_CFG_KEY="treino-saude-cfg-v1";
+let SAUCFG={};try{SAUCFG=JSON.parse(localStorage.getItem(SAUDE_CFG_KEY)||"{}")||{}}catch(e){}
+/* correção 05/12/2026: valores como "210.146" eram lidos como 210 mil e envios repetidos somavam o mesmo dia.
+   Uma vez só: limpa os totais diários vindos do Atalho (desde 01/11/2026) e busca tudo de novo do servidor. */
+if(!SAUCFG.corrigido1){if(SAU&&SAU.dias){for(const d in SAU.dias)if(d>="2026-11-01")for(const k of ["passos","kcalAtiva","kcalRepouso","exercicioMin","km"])delete SAU.dias[d][k];salvarSaude()}
+  SAUCFG.ultimaBusca=null;SAUCFG.corrigido1=true;try{localStorage.setItem(SAUDE_CFG_KEY,JSON.stringify(SAUCFG))}catch(e){}}
+if(!SAUCFG.url)SAUCFG.url="https://treino.lucas-comarela.workers.dev";
+const gravarCfgSaude=()=>{try{localStorage.setItem(SAUDE_CFG_KEY,JSON.stringify(SAUCFG))}catch(e){}};
+let buscandoSaude=false;
+async function buscarSaude(forcar){
+  if(!SAUCFG.url||!SAUCFG.token||buscandoSaude)return null;
+  if(!forcar&&SAUCFG.ultimaBusca&&Date.now()-SAUCFG.ultimaBusca<3*60000)return null;
+  buscandoSaude=true;
+  try{
+    const desde=SAUCFG.ultimaBusca?isoD(Date.now()-10*DAY):"2000-01-01";
+    const r=await fetch(SAUCFG.url.replace(/\/+$/,"")+"/saude?desde="+desde,{headers:{Authorization:"Bearer "+SAUCFG.token}});
+    if(r.status===401)throw new Error("senha recusada pelo servidor");
+    if(!r.ok)throw new Error("servidor respondeu "+r.status);
+    const j=await r.json(), am=j.amostras||[];
+    const L=LeitorSaude();
+    for(const a of am)L.amostra(a.tipo,a.inicio,a.fim,a.valor,a.fonte,a.extra);
+    const novo=L.fim();
+    if(!SAU)SAU={v:1,importadoEm:null,dias:{},treinos:[]};
+    for(const d in novo.dias){const o=SAU.dias[d]||{},n=novo.dias[d];if(n.sono&&o.sono&&o.sono.total>n.sono.total)delete n.sono;
+      /* totais do dia só crescem: um envio parcial (início ou fim da janela do Atalho) não apaga o total maior */
+      for(const k of ["passos","kcalAtiva","kcalRepouso","exercicioMin","km"])if(o[k]!=null&&n[k]!=null&&o[k]>n[k])n[k]=o[k];SAU.dias[d]=Object.assign(o,n)}
+    const vistos=new Set(SAU.treinos.map(t=>t.inicio.slice(0,15)));
+    for(const t of novo.treinos)if(!vistos.has(t.inicio.slice(0,15)))SAU.treinos.push(t);
+    const ks=Object.keys(SAU.dias).sort();SAU.de=ks[0]||null;SAU.ate=ks[ks.length-1]||null;
+    SAU.ultimoEnvio=j.ultimoEnvio||SAU.ultimoEnvio||null;
+    salvarSaude();
+    SAUCFG.ultimaBusca=Date.now();SAUCFG.erro=null;gravarCfgSaude();
+    registrarUso("saude_busca_ok",{amostras:am.length});
+    return {amostras:am.length};
+  }catch(e){SAUCFG.erro=String(e&&e.message||e);gravarCfgSaude();registrarUso("saude_busca_erro",SAUCFG.erro.slice(0,100));throw e}
+  finally{buscandoSaude=false}
+}
+window.buscarSaudeAgora=async()=>{
+  flash("Buscando dados do Saúde…");
+  try{const r=await buscarSaude(true);flash(r&&r.amostras?`Saúde atualizado ✓ (${r.amostras} registros)`:"Nada novo no servidor ainda");render()}
+  catch(e){flash("Não consegui buscar: "+(e.message||e))}
+};
+window.configurarSaude=()=>openModal(`<h2>Busca automática</h2>
+  <div class="sub" style="line-height:1.5">O Atalho do iPhone envia os dados do Saúde para o servidor do Treino, e o app busca de lá sozinho sempre que você abre.</div>
+  <label class="sub" style="display:block;margin-top:12px">Endereço do servidor</label>
+  <input id="cfgUrl" type="url" oninput="window.__cfgU=this.value" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://treino.xxxx.workers.dev" value="${esc(SAUCFG.url||"")}">
+  <label class="sub" style="display:block;margin-top:10px">Senha do Atalho</label>
+  <input id="cfgTok" type="text" oninput="window.__cfgT=this.value" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(SAUCFG.token||"")}">`,
+  [{label:"Cancelar",cls:"btn-g",esc:true},{label:"Salvar e buscar",cls:"btn-p",fn:()=>{
+    SAUCFG.url=String(window.__cfgU??SAUCFG.url??"").trim();SAUCFG.token=String(window.__cfgT??SAUCFG.token??"").trim();window.__cfgU=window.__cfgT=undefined;
+    SAUCFG.ultimaBusca=null;gravarCfgSaude();buscarSaudeAgora()}}]);
+/* ao abrir o app e ao voltar para ele: busca em silêncio (no máximo a cada 15 min) */
+function buscaSilenciosaSaude(){buscarSaude(false).then(r=>{if(r&&r.amostras&&(TAB==="saude"||TAB==="inicio"))render()}).catch(()=>{})}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")buscaSilenciosaSaude()});
+function statusBuscaSaude(){
+  if(!SAUCFG.url||!SAUCFG.token)return "";
+  const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
+  const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
+  const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12c`}</div>`;
+}
+window.importarSaude=async file=>{
+  const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
+  openModal(`<h2>Lendo o arquivo do Saúde</h2><div class="sub">${esc(file.name)} · ${mb(file.size)}</div>
+    <div class="sbar"><i id="saudeBar" style="width:0%"></i></div><div class="sub" id="saudeTx">Preparando…</div>
+    <div class="sub" style="margin-top:8px">Deixe o app aberto e a tela ligada até terminar.</div>`,[]);
+  registrarUso("saude_importar_inicio",{mb:Math.round(file.size/1e6)});
+  const t0=Date.now();
+  try{
+    if(!/\.xml$/i.test(file.name||""))await carregarFflate();
+    const r=await lerArquivoSaude(file,(f,lidos,total,n)=>{
+      const b=$("#saudeBar"),tx=$("#saudeTx");
+      if(b)b.style.width=Math.round(f*100)+"%";
+      if(tx)tx.textContent=`${Math.round(f*100)}% · ${mb(lidos)} de ${mb(total)} · ${milhar(n)} registros`;
+      return new Promise(ok=>setTimeout(ok,0));
+    });
+    const nd=Object.keys(r.dias).length;
+    if(!nd&&!r.treinos.length)throw new Error("O arquivo não tem dados de saúde reconhecidos");
+    const ant=SAU;SAU=r;
+    if(!salvarSaude()){SAU=ant;throw new Error("Não coube no armazenamento do aparelho")}
+    registrarUso("saude_importar_ok",{dias:nd,treinos:r.treinos.length,seg:Math.round((Date.now()-t0)/1000)});gravarUso();
+    closeModal();TAB="saude";render();
+    flash(`Saúde importado ✓ (${nd} dias, ${r.treinos.length} treinos)`);
+  }catch(e){
+    registrarUso("saude_importar_erro",String(e&&e.message||e).slice(0,120));
+    openModal(`<h2>Não consegui ler o arquivo</h2><div class="sub" style="line-height:1.5">${esc(String(e&&e.message||e))}</div>
+      <div class="sub" style="margin-top:8px;line-height:1.5">Confira se escolheu o <b>exportar.zip</b> gerado pelo app Saúde.</div>`,[{label:"Fechar",cls:"btn-p",esc:true}]);
+  }
+};
+
 /* ============================ shell ============================ */
 const TABS=[["inicio","home","Início"],["treino","treino","Treino"],["hist","cal","Histórico"],["dash","evol","Evolução"],["med","med","Medidas"],["bkp","bkp","Backup"]];
 let TAB_ANT=null;
 function render(){
-  const views={inicio:vInicio,treino:vTreino,hist:vHist,dash:vDash,med:vMed,bkp:vBkp};
+  const views={inicio:vInicio,treino:vTreino,hist:vHist,dash:vDash,med:vMed,bkp:vBkp,saude:vSaude};
   if(!views[TAB])TAB="inicio";
   const app=$("#app");
   const mesmaAba=(TAB_ANT===TAB), y=app?app.scrollTop:0;
@@ -2094,6 +2641,9 @@ if(!UI_REC)TAB=RASC_REC?"treino":"inicio";
 USO.aberturas++;registrarUso("app_aberto",{aba:TAB,retomou:UI_REC,rascunho:RASC_REC});
 window.render=render;window.UI=UI;window.importFile=importFile;window.enviarParaClaude=enviarParaClaude;window.download=download;window.exportPayload=exportPayload;window.todayISO=todayISO;window.normNome=normNome;window.closeModal=closeModal;window.esc=esc;
 render();
+setTimeout(buscaSilenciosaSaude,800);
+setTimeout(puxarNuvem,300);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")puxarNuvem();else if(NUV.sujo)enviarNuvem()});
 if(RASC_REC)flash("Treino em andamento recuperado ✓");
 
 /* digitação, marcação e qualquer alteração gravam o rascunho na hora */

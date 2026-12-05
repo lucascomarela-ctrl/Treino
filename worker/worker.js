@@ -132,6 +132,66 @@ async function lerLaudo(req, env) {
   return json(req, JSON.parse(m[0]));
 }
 
+
+/* 05/12/2026: dados do app na nuvem (mesmo token do Saúde).
+   GET  /dados            → {versao, gravadoEm, dados} da versão atual (ou {vazio:true})
+   GET  /dados/versoes    → lista das últimas versões (para restaurar)
+   GET  /dados?versao=N   → uma versão antiga
+   POST /dados {dados, base, aparelho} → grava nova versão. Se `base` não for a versão atual, responde 409
+        com a versão atual, para o aparelho juntar antes de gravar (não apaga treino feito em outro aparelho). */
+const PEDACO = 400000;
+async function versaoAtual(env) {
+  return await env.DB.prepare('SELECT versao, partes, gravadoEm FROM dados_versoes ORDER BY versao DESC LIMIT 1').first();
+}
+async function lerVersao(env, v) {
+  const { results } = await env.DB.prepare('SELECT conteudo FROM dados_partes WHERE versao = ?1 ORDER BY parte').bind(v.versao).all();
+  return JSON.parse(results.map((r) => r.conteudo).join(''));
+}
+async function enviarDados(req, env, url) {
+  if (!(await autorizado(req, env))) return json(req, { erro: 'não autorizado' }, 401);
+  const pedida = url.searchParams.get('versao');
+  const v = pedida
+    ? await env.DB.prepare('SELECT versao, partes, gravadoEm FROM dados_versoes WHERE versao = ?1').bind(+pedida).first()
+    : await versaoAtual(env);
+  if (!v) return json(req, { vazio: true });
+  return json(req, { versao: v.versao, gravadoEm: v.gravadoEm, dados: await lerVersao(env, v) });
+}
+async function listarVersoes(req, env) {
+  if (!(await autorizado(req, env))) return json(req, { erro: 'não autorizado' }, 401);
+  const { results } = await env.DB.prepare('SELECT versao, gravadoEm, aparelho, resumo FROM dados_versoes ORDER BY versao DESC').all();
+  return json(req, { versoes: results.map((r) => ({ ...r, resumo: r.resumo ? JSON.parse(r.resumo) : null })) });
+}
+async function receberDados(req, env) {
+  if (!(await autorizado(req, env))) return json(req, { erro: 'não autorizado' }, 401);
+  let corpo;
+  try { corpo = await req.json(); } catch { return json(req, { erro: 'corpo não é JSON' }, 400); }
+  const d = corpo && corpo.dados;
+  if (!d || !Array.isArray(d.sessions)) return json(req, { erro: 'dados sem sessions' }, 400);
+  const atual = await versaoAtual(env);
+  const base = corpo.base == null ? null : +corpo.base;
+  if (atual && base !== atual.versao) {
+    return json(req, { conflito: true, versao: atual.versao, gravadoEm: atual.gravadoEm, dados: await lerVersao(env, atual) }, 409);
+  }
+  const texto = JSON.stringify(d);
+  const nova = (atual ? atual.versao : 0) + 1;
+  const agora = new Date().toISOString();
+  const partes = [];
+  for (let i = 0; i < texto.length; i += PEDACO) partes.push(texto.slice(i, i + PEDACO));
+  const resumo = JSON.stringify({ sessoes: d.sessions.length, medidas: (d.measures || []).length, bytes: texto.length });
+  const ins = env.DB.prepare('INSERT INTO dados_partes (versao, parte, conteudo) VALUES (?1, ?2, ?3)');
+  await env.DB.batch([
+    ...partes.map((p, i) => ins.bind(nova, i, p)),
+    env.DB.prepare('INSERT INTO dados_versoes (versao, partes, gravadoEm, aparelho, resumo) VALUES (?1, ?2, ?3, ?4, ?5)')
+      .bind(nova, partes.length, agora, String(corpo.aparelho || '').slice(0, 80), resumo),
+  ]);
+  // guarda só as 10 últimas versões
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM dados_partes WHERE versao <= ?1').bind(nova - 10),
+    env.DB.prepare('DELETE FROM dados_versoes WHERE versao <= ?1').bind(nova - 10),
+  ]);
+  return json(req, { ok: true, versao: nova, gravadoEm: agora });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -140,6 +200,9 @@ export default {
       if (url.pathname === '/saude' && req.method === 'POST') return await receberSaude(req, env);
       if (url.pathname === '/saude' && req.method === 'GET') return await enviarSaude(req, env, url);
       if (url.pathname === '/saude/ultimo' && req.method === 'GET') return await ultimoEnvio(req, env);
+      if (url.pathname === '/dados' && req.method === 'GET') return await enviarDados(req, env, url);
+      if (url.pathname === '/dados' && req.method === 'POST') return await receberDados(req, env);
+      if (url.pathname === '/dados/versoes' && req.method === 'GET') return await listarVersoes(req, env);
       if (url.pathname === '/laudo' && req.method === 'POST') return await lerLaudo(req, env);
       if (url.pathname === '/') return json(req, { app: 'treino', ok: true });
       return json(req, { erro: 'rota não encontrada' }, 404);

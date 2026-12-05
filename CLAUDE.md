@@ -42,8 +42,10 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
 - O Lucas trabalha 100% na nuvem: a pasta local Documentos\Treino não é mais a fonte. Nunca subir backup `.json` (repo público).
 
 ## Apple Saúde (04/12/2026)
-- Versão com a tela Saúde em `app/teste-saude/index.html`, aguardando o Lucas aprovar para virar o `app/index.html`.
+- 05/12/2026: tela Saúde aprovada e publicada no `app/index.html` (oficial). `app/teste-saude/` segue como cópia de testes: mudar lá primeiro, mostrar, e só depois copiar para o oficial.
 - Caminho: importar o `exportar.zip` (histórico) + busca automática: Atalho do iPhone grátis → Worker `/saude` → app busca ao abrir. Passo a passo em `docs/ATALHO-SAUDE.md`.
 - fflate 0.8.2 via jsDelivr, carregado só na hora de importar um .zip.
 - Worker no ar desde 04/12/2026: https://treino.lucas-comarela.workers.dev (D1 "treino" criado pelo workflow).
 - `GET /saude` exige token desde 04/12/2026. `/laudo` ainda não exige (sem chave da Anthropic configurada, responde demo).
+- 05/12/2026: todos os dados do app ficam na nuvem (Worker `/dados`, D1 `dados_partes`/`dados_versoes`, 10 últimas versões, mesmo token do Saúde). O aparelho guarda só uma cópia local. Ver bloco "nuvem" no `app/index.html`.
+- Atalho do Lucas: valores chegam com ponto decimal ("1784.686"); totais diários agrupados por Dia; automação "ao fechar o WhatsApp".

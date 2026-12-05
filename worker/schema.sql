@@ -32,3 +32,8 @@ CREATE TABLE IF NOT EXISTS amostras (
 );
 CREATE INDEX IF NOT EXISTS idx_amostras_inicio ON amostras (inicio);
 CREATE TABLE IF NOT EXISTS bruto (id INTEGER PRIMARY KEY, corpo TEXT, recebidoEm TEXT);
+
+-- 05/12/2026: todos os dados do app (treinos, medidas, plano, saúde resumida) guardados na nuvem.
+-- Cada gravação é uma versão; o JSON é partido em pedaços de 500 mil caracteres. Ficam as 10 últimas versões.
+CREATE TABLE IF NOT EXISTS dados_partes (versao INTEGER NOT NULL, parte INTEGER NOT NULL, conteudo TEXT NOT NULL, PRIMARY KEY (versao, parte));
+CREATE TABLE IF NOT EXISTS dados_versoes (versao INTEGER PRIMARY KEY, partes INTEGER NOT NULL, gravadoEm TEXT NOT NULL, aparelho TEXT, resumo TEXT);

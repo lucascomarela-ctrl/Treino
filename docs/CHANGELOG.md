@@ -1,5 +1,14 @@
 # Changelog
 
+## 05/12/2026 · Saúde no endereço oficial + todos os dados na nuvem
+- Aprovado pelo Lucas: `app/index.html` (oficial) passa a ser a versão com a tela Saúde (`app/teste-saude/` fica igual, para testes).
+- Nuvem: `GET/POST /dados` e `GET /dados/versoes` no Worker (mesmo token do Saúde). O app sobe tudo (sessões, medidas,
+  plano, saúde) 3 s depois de cada mudança e traz a versão da nuvem ao abrir e ao voltar para o app. Conflito entre
+  aparelhos: junta sessões e medidas por id. O servidor guarda as 10 últimas versões (tabelas `dados_partes`, `dados_versoes`).
+  O aparelho continua com uma cópia local, para abrir rápido e funcionar sem internet. Aba Backup mostra o estado da nuvem.
+- Importar backup substitui também a versão da nuvem.
+- Saúde: valor "210.146" vinha sendo lido como 210 mil (agora ponto = decimal) e o mesmo dia somado em dobro (agora fica o maior).
+
 ## 04/12/2026 · busca automática do Apple Saúde (em teste em /Treino/teste-saude/)
 - Servidor: `POST /saude` recebe o envio do Atalho do iPhone (listas paralelas por tipo, ver `docs/ATALHO-SAUDE.md`)
   e guarda as amostras na tabela `amostras`; `GET /saude` passou a exigir o token; `GET /saude/ultimo` mostra o último envio.

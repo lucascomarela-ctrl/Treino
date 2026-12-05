@@ -569,7 +569,84 @@ const fmtDur=s=>s<3600?`${Math.max(1,Math.round(s/60))} min`:`${fmt1(s/3600)} h`
 const KEY="gym-app-standalone-v1";
 let DB={sessions:[],measures:[],plan:null};
 try{const raw=localStorage.getItem(KEY);if(raw){const j=JSON.parse(raw);if(Array.isArray(j.sessions))DB=j}}catch(e){}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){flash("Aviso: não consegui salvar no aparelho")}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){flash("Aviso: não consegui salvar no aparelho")}agendarNuvem()}
+
+/* ======================= nuvem (05/12/2026) =======================
+   Todos os dados (sessões, medidas, plano, saúde) ficam no servidor do Treino (Cloudflare D1), com o
+   mesmo endereço e senha da busca do Saúde. O aparelho guarda só uma cópia para abrir rápido e funcionar
+   sem internet; cada mudança sobe sozinha alguns segundos depois. Ao abrir, o app traz a versão da nuvem.
+   Se dois aparelhos gravarem ao mesmo tempo, as sessões e medidas dos dois são juntadas (nada se perde).
+   O servidor guarda as 10 últimas versões. */
+const NUVEM_KEY="treino-nuvem-v1";
+let NUV={};try{NUV=JSON.parse(localStorage.getItem(NUVEM_KEY)||"{}")||{}}catch(e){}
+const gravarNuv=()=>{try{localStorage.setItem(NUVEM_KEY,JSON.stringify(NUV))}catch(e){}};
+function nuvemCfg(){
+  let c={};try{c=JSON.parse(localStorage.getItem("treino-saude-cfg-v1")||"{}")||{}}catch(e){}
+  return c.token?{url:(c.url||"https://treino.lucas-comarela.workers.dev").replace(/\/+$/,""),token:c.token}:null;
+}
+let tNuv=null, nuvOcupada=false, nuvDeNovo=false;
+function agendarNuvem(){NUV.sujo=true;gravarNuv();clearTimeout(tNuv);tNuv=setTimeout(()=>enviarNuvem(),3000)}
+function juntarDados(loc,nuv){
+  const porId=(a,b)=>{const m=new Map();for(const x of (b||[]))m.set(x.id,x);for(const x of (a||[]))m.set(x.id,x);return [...m.values()]};
+  return{...nuv,...loc,sessions:porId(loc.sessions,nuv.sessions).sort((x,y)=>String(y.data).localeCompare(String(x.data))),
+    measures:porId(loc.measures,nuv.measures).sort((x,y)=>String(y.data).localeCompare(String(x.data))),
+    plan:loc.plan||nuv.plan,patches:[...new Set([...(nuv.patches||[]),...(loc.patches||[])])],saude:loc.saude||nuv.saude};
+}
+function aplicarDadosNuvem(d){
+  DB={sessions:d.sessions||[],measures:d.measures||[],plan:d.plan||null,patches:d.patches||[]};
+  if(d.saude&&d.saude.v===1&&d.saude.dias){SAU=d.saude;try{localStorage.setItem("treino-saude-v1",JSON.stringify(SAU))}catch(e){}}
+  normalizeAll();try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
+}
+async function nuvemFetch(c,caminho,op){
+  const r=await fetch(c.url+caminho,{...op,headers:{Authorization:"Bearer "+c.token,...(op&&op.body?{"Content-Type":"application/json"}:{})}});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401)throw new Error("senha recusada pelo servidor");
+  return{r,j};
+}
+async function enviarNuvem(){
+  const c=nuvemCfg();if(!c)return;
+  if(nuvOcupada){nuvDeNovo=true;return}
+  nuvOcupada=true;clearTimeout(tNuv);
+  try{
+    let base=NUV.versao==null?null:NUV.versao, juntou=false;
+    if(NUV.substituir){const {j}=await nuvemFetch(c,"/dados/versoes");base=j.versoes&&j.versoes[0]?j.versoes[0].versao:null}
+    for(let t=0;t<3;t++){
+      const {r,j}=await nuvemFetch(c,"/dados",{method:"POST",body:JSON.stringify({dados:exportPayload(),base,aparelho:navigator.userAgent.slice(0,80)})});
+      if(r.status===409&&j.dados){aplicarDadosNuvem(juntarDados(exportPayload(),j.dados));base=j.versao;juntou=true;continue}
+      if(!r.ok)throw new Error(j.erro||("servidor respondeu "+r.status));
+      Object.assign(NUV,{versao:j.versao,gravadoEm:j.gravadoEm,sujo:false,substituir:false,erro:null});gravarNuv();
+      if(juntou)render();
+      return true;
+    }
+  }catch(e){NUV.erro=String(e&&e.message||e);gravarNuv()}
+  finally{nuvOcupada=false;if(nuvDeNovo){nuvDeNovo=false;enviarNuvem()}}
+}
+async function puxarNuvem(){
+  const c=nuvemCfg();if(!c||nuvOcupada)return;
+  if(NUV.sujo||NUV.substituir)return enviarNuvem();
+  try{
+    const v=await nuvemFetch(c,"/dados/versoes");
+    const ult=v.j.versoes&&v.j.versoes[0];
+    if(!ult){if(DB.sessions.length)await enviarNuvem();return}
+    NUV.checado=new Date().toISOString();
+    if(ult.versao===NUV.versao){NUV.erro=null;gravarNuv();return}
+    const {r,j}=await nuvemFetch(c,"/dados");
+    if(!r.ok||!j.dados)throw new Error(j.erro||("servidor respondeu "+r.status));
+    if(NUV.versao==null&&DB.sessions.length){
+      /* primeira vez neste aparelho com dados dos dois lados: junta e sobe */
+      aplicarDadosNuvem(juntarDados(exportPayload(),j.dados));NUV.versao=j.versao;gravarNuv();render();await enviarNuvem();return;
+    }
+    aplicarDadosNuvem(j.dados);Object.assign(NUV,{versao:j.versao,gravadoEm:j.gravadoEm,erro:null});gravarNuv();render();
+  }catch(e){NUV.erro=String(e&&e.message||e);gravarNuv()}
+}
+window.sincronizarAgora=async()=>{flash("Sincronizando…");if(NUV.sujo)await enviarNuvem();else await puxarNuvem();
+  flash(NUV.erro?"Não consegui: "+NUV.erro:"Nuvem em dia ✓");render()};
+function statusNuvem(){
+  if(!nuvemCfg())return`<div class="aviso">${ic("alert",20)}<span>Nuvem desligada: falta a senha do servidor (tela Saúde > Busca automática).</span></div>`;
+  const q=NUV.gravadoEm?`${brDate(isoD(Date.parse(NUV.gravadoEm)))} ${new Date(NUV.gravadoEm).toTimeString().slice(0,5)}`:"ainda não";
+  return NUV.erro?`<div class="aviso">${ic("alert",20)}<span>Nuvem com erro: ${esc(NUV.erro)}. Os dados seguem salvos aqui e sobem quando a conexão voltar.</span></div>`
+    :`<div class="sub" style="margin-top:12px">${NUV.sujo?"Enviando mudanças para a nuvem…":`Tudo salvo na nuvem · última gravação ${q} (versão ${NUV.versao||"-"})`}</div>`;
+}
 function normalizeAll(){for(const s of DB.sessions)for(const ex of (s.exercicios||[]))ex.nome=normNome(ex.nome)}
 normalizeAll();
 
@@ -669,7 +746,7 @@ async function importFile(file){
     if(j.saude&&j.saude.v===1&&j.saude.dias){SAU=j.saude;salvarSaude()}
     if(j.uso&&j.uso.v===1&&(j.uso.aberturas||0)>=(USO.aberturas||0))USO=Object.assign(usoVazio(),j.uso);
     registrarUso("importar_backup",{sessoes:DB.sessions.length});gravarUso();
-    normalizeAll();aplicarPatches();persist();render();
+    NUV.substituir=true;normalizeAll();aplicarPatches();persist();render();
     flash(`Backup importado ✓ (${DB.sessions.length} sessões${Array.isArray(m)?`, ${m.length} medidas`:""})`);
   }catch(e){flash("Não consegui ler esse arquivo .json")}
 }
@@ -1905,12 +1982,14 @@ window.apagarMed=i=>{
 /* ============================ aba Backup ============================ */
 function vBkp(){
   const dias=USO.ultimoBackup?diasDesde(USO.ultimoBackup):null, quando=USO.ultimoBackup?brDate(isoD(Date.parse(USO.ultimoBackup))):"";
-  return `<h1>Backup</h1><div class="sub">Os dados vivem só no Safari deste iPhone</div>
+  return `<h1>Backup</h1><div class="sub">Os dados ficam na nuvem do Treino e numa cópia neste aparelho</div>
   <div class="card">
     <div class="stat3"><div><b>${DB.sessions.length}</b><small>sessões</small></div><div><b>${DB.measures.length}</b><small>medidas</small></div><div><b>${((DB.plan&&DB.plan.treinos)||[]).length}</b><small>treinos no plano</small></div></div>
     ${dias==null?`<div class="aviso">${ic("alert",20)}<span>Nenhum backup exportado por este app ainda. Exporte um para ter uma cópia fora do aparelho.</span></div>`
       :dias>=14?`<div class="aviso">${ic("alert",20)}<span>Último backup exportado há <b>${dias} dias</b>, em ${quando}.</span></div>`
       :`<div class="sub" style="margin-top:12px">Último backup exportado em ${quando} (há ${dias} dia${dias===1?"":"s"}).</div>`}
+    ${statusNuvem()}
+    <button class="btn-g btn-w" style="margin-top:10px" onclick="sincronizarAgora()">Sincronizar agora</button>
   </div>
   <div class="card">
     <div class="acao"><span class="ic">${ic("down",20)}</span><div class="tx"><b>Exportar backup</b><small>Arquivo .json com sessões, medidas, plano e registro de uso. Guarde no iCloud Drive.</small></div></div>
@@ -2295,7 +2374,7 @@ async function lerArquivoSaude(file,aoProgresso){
 const SAUDE_KEY="treino-saude-v1";
 let SAU=null;
 try{const j=JSON.parse(localStorage.getItem(SAUDE_KEY)||"null");if(j&&j.v===1&&j.dias)SAU=j}catch(e){}
-function salvarSaude(){try{if(SAU)localStorage.setItem(SAUDE_KEY,JSON.stringify(SAU));else localStorage.removeItem(SAUDE_KEY);return true}
+function salvarSaude(){try{if(SAU)localStorage.setItem(SAUDE_KEY,JSON.stringify(SAU));else localStorage.removeItem(SAUDE_KEY);agendarNuvem();return true}
   catch(e){flash("Aviso: não coube no armazenamento do aparelho");return false}}
 const TIPO_TREINO={TraditionalStrengthTraining:"Musculação",FunctionalStrengthTraining:"Treino funcional",CoreTraining:"Core",
   HighIntensityIntervalTraining:"HIIT",Running:"Corrida",Walking:"Caminhada",Hiking:"Trilha",Cycling:"Ciclismo",Swimming:"Natação",
@@ -2502,7 +2581,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12b`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12c`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
@@ -2563,6 +2642,8 @@ USO.aberturas++;registrarUso("app_aberto",{aba:TAB,retomou:UI_REC,rascunho:RASC_
 window.render=render;window.UI=UI;window.importFile=importFile;window.enviarParaClaude=enviarParaClaude;window.download=download;window.exportPayload=exportPayload;window.todayISO=todayISO;window.normNome=normNome;window.closeModal=closeModal;window.esc=esc;
 render();
 setTimeout(buscaSilenciosaSaude,800);
+setTimeout(puxarNuvem,300);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")puxarNuvem();else if(NUV.sujo)enviarNuvem()});
 if(RASC_REC)flash("Treino em andamento recuperado ✓");
 
 /* digitação, marcação e qualquer alteração gravam o rascunho na hora */

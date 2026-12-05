@@ -51,3 +51,9 @@ jobs:
       - name: Senha do Atalho (TOKEN_SAUDE)
         run: |
           if [ -n "$TOKEN_SAUDE" ]; then printf "%s" "$TOKEN_SAUDE" | npx --yes wrangler@4 secret put TOKEN_SAUDE; else echo "Sem TOKEN_SAUDE nos segredos do GitHub"; fi
+      - name: Conferir (só códigos, sem dados)
+        run: |
+          U=https://treino.lucas-comarela.workers.dev
+          echo "raiz: $(curl -s -o /dev/null -w '%{http_code}' $U/)"
+          echo "dados sem senha (espera 401): $(curl -s -o /dev/null -w '%{http_code}' $U/dados)"
+          if [ -n "$TOKEN_SAUDE" ]; then echo "versões com senha (espera 200): $(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN_SAUDE" $U/dados/versoes)"; fi
