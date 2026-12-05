@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><linearGradient id="g" x1="0" y1="1" x2="0" y2="0">
+    <stop offset="0" stop-color="#FF6B2C"/><stop offset="1" stop-color="#FFB070"/></linearGradient></defs>
+  <rect width="512" height="512" fill="#0E0F0D"/>
+  <!-- batimento que vira halter: treino + saude -->
+  <path d="M56 300 H150 L184 300 L214 176 L256 364 L298 214 L322 300 H456"
+        fill="none" stroke="#F3F1EA" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" opacity=".92"/>
+  <rect x="112" y="244" width="30" height="112" rx="10" fill="url(#g)"/>
+  <rect x="78" y="262" width="26" height="76" rx="9" fill="url(#g)"/>
+  <rect x="370" y="244" width="30" height="112" rx="10" fill="url(#g)"/>
+  <rect x="408" y="262" width="26" height="76" rx="9" fill="url(#g)"/>
+</svg>

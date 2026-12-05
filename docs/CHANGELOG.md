@@ -1,5 +1,10 @@
 # Changelog
 
+## 05/12/2026 · Logo do app (Pulso e halter)
+- Escolhida pelo Lucas entre 3 opções: linha de batimento com anilhas nas pontas (treino + Apple Saúde), fundo grafite e laranja Brasa.
+- `app/icones/` (SVG, 32, 192, 512 e `apple-touch-icon` 180) + `app/manifest.webmanifest`. Só linhas novas no `<head>`, o resto do app não mudou.
+- No iPhone o ícone da Tela de Início só troca ao remover e adicionar de novo (e o ícone novo começa sem a senha do servidor).
+
 ## 05/12/2026 · Saúde no endereço oficial + todos os dados na nuvem
 - Aprovado pelo Lucas: `app/index.html` (oficial) passa a ser a versão com a tela Saúde (`app/teste-saude/` fica igual, para testes).
 - Nuvem: `GET/POST /dados` e `GET /dados/versoes` no Worker (mesmo token do Saúde). O app sobe tudo (sessões, medidas,
