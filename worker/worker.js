@@ -86,7 +86,7 @@ async function vincularConta(req, env) {
   if (!temSenha(req, env)) return json(req, { erro: 'não autorizado' }, 401);
   const corpo = await req.json().catch(() => ({}));
   const u = await conferirSessao(env, String(corpo.sessao || ''));
-  if (!u) return json(req, { erro: 'sessão da conta inválida ou expirada' }, 400);
+  if (!u) return json(req, { erro: 'sua entrada venceu, entre de novo' }, 400);
   if (!(await contaLigada(env, u.uid))) {
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM contas').first();
     if (n && n.n >= MAX_CONTAS) return json(req, { erro: 'limite de contas ligadas atingido' }, 403);

@@ -517,7 +517,7 @@ function openModal(html,acoes,opts){
 window.modalAcao=i=>{
   if(!MODAL)return;
   const a=i<0?MODAL.acoes.find(x=>x.esc):MODAL.acoes[i];
-  closeModal();
+  if(!(a&&a.manter))closeModal(); /* manter: a ação decide quando fechar (ex.: login mostra o erro no próprio modal) */
   if(a&&a.fn)a.fn();
 };
 
@@ -636,30 +636,40 @@ async function vincularConta(){
 }
 async function contaEntrou(sessao){
   CONTA={access:sessao.access,refresh:sessao.refresh,expira:sessao.expira,email:sessao.email||"",uid:sessao.uid||""};gravarConta();
-  try{
-    if(await vincularConta()){flash("Conta conectada ✓");puxarNuvem();if(typeof buscaSilenciosaSaude==="function")buscaSilenciosaSaude()}
-    else flash("Conta sem acesso a este Treino ainda");
-  }catch(e){flash("Entrou, mas não consegui ligar: "+(e.message||e))}
-  render();
+  let erro="";
+  try{await vincularConta()}catch(e){erro="Entrou, mas não consegui abrir seus dados agora. Tente de novo em instantes."}
+  if(CONTA.vinculada){flash("Conta conectada ✓");puxarNuvem();if(typeof buscaSilenciosaSaude==="function")buscaSilenciosaSaude()}
+  closeModal();render();
+  if(!CONTA.vinculada)abrirConta(erro); /* sem acesso: abre a explicação de como liberar */
 }
-window.abrirConta=async()=>{
+const temSenhaServidor=()=>{try{return !!(JSON.parse(localStorage.getItem("treino-saude-cfg-v1")||"{}")||{}).token}catch(e){return false}};
+window.abrirConta=async aviso=>{
   if(CONTA&&CONTA.refresh){
-    return openModal(`<h2>Conta</h2><div class="sub" style="line-height:1.5">Conectado como <b>${esc(CONTA.email||"")}</b>.<br>${CONTA.vinculada?"Este aparelho acessa a nuvem do Treino com a conta.":"Esta conta ainda não tem acesso a este Treino. Entre com ela uma vez num aparelho que já tem a senha do servidor (ou cole a senha em Saúde > Busca automática e toque em Ligar)."}</div>`,
-      [{label:"Fechar",cls:"btn-g",esc:true},{label:"Sair da conta",cls:"btn-g",fn:()=>{CONTA=null;gravarConta();flash("Saiu da conta");render()}},
-       ...(CONTA.vinculada?[]:[{label:"Ligar",cls:"btn-p",fn:async()=>{try{flash(await vincularConta()?"Conta ligada ✓":"Ainda sem acesso");puxarNuvem()}catch(e){flash("Não consegui: "+(e.message||e))}render()}}])]);
+    const conferir=async()=>{const m=$("#ct-msg");if(m)m.textContent="Conferindo…";
+      try{if(await vincularConta()){closeModal();flash("Conta conectada ✓");puxarNuvem();render()}else if(m)m.textContent="Ainda sem acesso. Entre com esta conta no aparelho que já funciona e tente de novo."}
+      catch(e){if(m)m.textContent="Não consegui conferir agora. Tente de novo em instantes."}};
+    return openModal(`<h2>Conta</h2><div class="sub" style="line-height:1.5">Conectado como <b>${esc(CONTA.email||"")}</b>.<br>${CONTA.vinculada?"Este aparelho abre seus treinos com a conta.":temSenhaServidor()?"Esta conta ainda não abre os dados deste Treino. Toque em Liberar esta conta.":"Esta conta ainda não pode abrir os dados deste Treino. Abra o Treino no aparelho que já funciona, toque em Conta e entre com este mesmo e-mail. Depois volte aqui e toque em Conferir de novo."}</div>
+      <div id="ct-msg" class="sub" role="alert" style="min-height:20px;margin-top:8px;color:var(--tx)">${esc(aviso||"")}</div>`,
+      [...(CONTA.vinculada?[]:[{label:temSenhaServidor()?"Liberar esta conta":"Conferir de novo",cls:"btn-p",manter:true,fn:conferir}]),
+       {label:"Fechar",cls:"btn-g",esc:true},
+       {label:"Sair da conta",cls:"btn-g",fn:()=>openModal(`<h2>Sair da conta?</h2><div class="sub">Os treinos continuam salvos. Para abrir de novo neste aparelho, é só entrar com a conta.</div>`,
+         [{label:"Cancelar",cls:"btn-g",esc:true},{label:"Sair",cls:"btn-del",fn:()=>{CONTA=null;gravarConta();flash("Saiu da conta");render()}}])}],{col:true});
   }
   let op={};try{op=await contasPost("conta/opcoes",{})}catch(e){}
   window.__ctE=window.__ctS=undefined;
-  openModal(`<h2>Conta</h2><div class="sub" style="line-height:1.5">A mesma conta do Jardim Digital. Com ela, o aparelho acessa a nuvem do Treino sem precisar da senha do servidor.</div>
-    <label class="sub" style="display:block;margin-top:12px">E-mail</label>
-    <input type="email" oninput="window.__ctE=this.value" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <label class="sub" style="display:block;margin-top:10px">Senha</label>
-    <input type="password" oninput="window.__ctS=this.value" autocomplete="current-password">`,
-    [{label:"Entrar",cls:"btn-p",fn:async()=>{
-       const email=String(window.__ctE||"").trim(), senha=String(window.__ctS||"");window.__ctE=window.__ctS=undefined;
-       flash("Entrando…");
-       try{const j=await contasPost("conta/entrar",{email,senha});await contaEntrou(j.sessao)}
-       catch(e){flash("Não consegui entrar: "+(e.message||e))}}},
+  openModal(`<h2>Conta</h2><div class="sub" style="line-height:1.5">Use a mesma conta do Jardim Digital para abrir seus treinos neste aparelho. Ainda não tem conta? Crie no Jardim Digital.</div>
+    <label class="sub" for="ct-email" style="display:block;margin-top:12px">E-mail</label>
+    <input id="ct-email" name="email" type="email" oninput="window.__ctE=this.value" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next">
+    <label class="sub" for="ct-senha" style="display:block;margin-top:10px">Senha</label>
+    <input id="ct-senha" name="senha" type="password" oninput="window.__ctS=this.value" autocomplete="current-password" enterkeyhint="go" onkeydown="if(event.key==='Enter')modalAcao(0)">
+    <div id="ct-msg" class="sub" role="alert" style="min-height:20px;margin-top:8px;color:var(--tx)"></div>`,
+    [{label:"Entrar",cls:"btn-p",manter:true,fn:async()=>{
+       const email=String(window.__ctE||"").trim(), senha=String(window.__ctS||""), m=$("#ct-msg"), bs=document.querySelectorAll("#modal .macts button");
+       if(!email||!senha){if(m)m.textContent="Informe e-mail e senha.";return}
+       if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+       if(m)m.textContent="Entrando…";bs.forEach(b=>b.disabled=true);
+       try{const j=await contasPost("conta/entrar",{email,senha});window.__ctE=window.__ctS=undefined;await contaEntrou(j.sessao)}
+       catch(e){bs.forEach(b=>b.disabled=false);const t=String(e&&e.message||e);if(m)m.textContent=/incorretos|confirme/.test(t)?t[0].toUpperCase()+t.slice(1)+".":"Não consegui entrar agora. Tente de novo em instantes."}}},
      ...(op.google&&op.auth?[{label:"Entrar com Google",cls:"btn-g",fn:()=>{location.href=op.auth+"/authorize?provider=google&redirect_to="+encodeURIComponent(location.origin+location.pathname)}}]:[]),
      {label:"Cancelar",cls:"btn-g",esc:true}],{col:true});
 };
@@ -668,10 +678,10 @@ setTimeout(async()=>{
   const h=(location.hash||"").replace(/^#/,"");
   if(!/(^|&)(access_token|error_description)=/.test(h))return;
   const p=new URLSearchParams(h);history.replaceState(null,"",location.pathname+location.search);
-  if(!p.get("access_token")||!p.get("refresh_token"))return flash("Não foi possível entrar: "+(p.get("error_description")||"erro"));
+  if(!p.get("access_token")||!p.get("refresh_token"))return flash("Não foi possível entrar com o Google. Tente de novo.");
   try{const eu=await contasPost("conta/sessao",{},p.get("access_token"));
     await contaEntrou({access:p.get("access_token"),refresh:p.get("refresh_token"),expira:Number(p.get("expires_at"))||0,email:eu.email,uid:eu.uid})}
-  catch(e){flash("Não foi possível entrar: "+(e.message||e))}
+  catch(e){flash("Não foi possível entrar agora. Tente de novo em instantes.")}
 },0);
 let tNuv=null, nuvOcupada=false, nuvDeNovo=false;
 function agendarNuvem(){NUV.sujo=true;gravarNuv();clearTimeout(tNuv);tNuv=setTimeout(()=>enviarNuvem(),3000)}
@@ -735,7 +745,7 @@ async function puxarNuvem(){
 window.sincronizarAgora=async()=>{flash("Sincronizando…");if(NUV.sujo)await enviarNuvem();else await puxarNuvem();
   flash(NUV.erro?"Não consegui: "+NUV.erro:"Nuvem em dia ✓");render()};
 function statusNuvem(){
-  if(!nuvemCfg())return`<div class="aviso">${ic("alert",20)}<span>Nuvem desligada: entre com a conta (botão Conta, abaixo) ou informe a senha do servidor (tela Saúde > Busca automática).</span></div>`;
+  if(!nuvemCfg())return`<div class="aviso">${ic("alert",20)}<span>${CONTA&&CONTA.refresh?"Conta conectada, mas ainda sem acesso aos dados. Toque em Conta para ver como liberar.":"Nuvem desligada: entre com a conta (botão abaixo) ou informe a senha do servidor (tela Saúde > Busca automática)."}</span></div>`;
   const q=NUV.gravadoEm?`${brDate(isoD(Date.parse(NUV.gravadoEm)))} ${new Date(NUV.gravadoEm).toTimeString().slice(0,5)}`:"ainda não";
   return NUV.erro?`<div class="aviso">${ic("alert",20)}<span>Nuvem com erro: ${esc(NUV.erro)}. Os dados seguem salvos aqui e sobem quando a conexão voltar.</span></div>`
     :`<div class="sub" style="margin-top:12px">${NUV.sujo?"Enviando mudanças para a nuvem…":`Tudo salvo na nuvem · última gravação ${q} (versão ${NUV.versao||"-"})`}</div>`;
@@ -2112,8 +2122,8 @@ function vBkp(){
       :dias>=14?`<div class="aviso">${ic("alert",20)}<span>Último backup exportado há <b>${dias} dias</b>, em ${quando}.</span></div>`
       :`<div class="sub" style="margin-top:12px">Último backup exportado em ${quando} (há ${dias} dia${dias===1?"":"s"}).</div>`}
     ${statusNuvem()}${diagTela()}
-    <button class="btn-g btn-w" style="margin-top:10px" onclick="sincronizarAgora()">Sincronizar agora</button>
-    <button class="btn-g btn-w" style="margin-top:10px" onclick="abrirConta()">${CONTA&&CONTA.refresh?"Conta: "+esc(CONTA.email||"conectada"):"Conta: entrar"}</button>
+    ${nuvemCfg()?`<button class="btn-g btn-w" style="margin-top:10px" onclick="sincronizarAgora()">Sincronizar agora</button>`:""}
+    <button class="${nuvemCfg()?"btn-g":"btn-p"} btn-w" style="margin-top:10px" onclick="abrirConta()">${CONTA&&CONTA.refresh?"Conta: "+esc(CONTA.email||"conectada"):"Entrar com a conta"}</button>
   </div>
   <div class="card">
     <div class="acao"><span class="ic">${ic("down",20)}</span><div class="tx"><b>Exportar backup</b><small>Arquivo .json com sessões, medidas, plano e registro de uso. Guarde no iCloud Drive.</small></div></div>
