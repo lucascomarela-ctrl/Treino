@@ -102,3 +102,8 @@ O backup não foi para o repositório (é público).
 - Importar o exportar.zip do Saúde junta com os dias que já existiam (Atalho) e o histórico sobe para a nuvem.
 - Se o histórico não couber no aparelho, fica só na nuvem e o app busca de lá ao abrir (nunca sobe versão sem ele).
 - Aba Backup mostra uma linha de diagnóstico da tela (investigação da faixa do rodapé).
+
+## 05/12/2026 (05/12g)
+- Saúde: card "Análises do histórico" com frases automáticas, tendência mensal de 24 meses (sono, FC repouso, VFC, peso, kcal, passos, VO2, treinos/mês), comparativo 30 dias x 30 anteriores x há 1 ano e treino x recuperação.
+- Importar backup que traz o Saúde junto agora junta com os dias que já existiam (Atalho), em vez de substituir.
+- Novos campos diários vindos do histórico: andares, luz do dia, SpO2, respiração, temperatura do pulso, FC mín./máx. do dia, FC caminhando.

@@ -92,6 +92,7 @@ button{font-family:inherit;background:var(--card2);border:1px solid var(--line);
 .tl.xs{width:26px;height:26px;border-radius:8px;font-size:15px}
 .tl.l{width:56px;height:56px;border-radius:16px;font-size:32px}
 .secl{display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin:22px 4px 0}
+.tana{width:100%;border-collapse:collapse;font-size:13px}.tana th{font-weight:500;color:var(--faint);text-align:right;padding:4px 2px;font-size:11.5px}.tana td{padding:5px 2px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}.tana td:first-child,.tana th:first-child{text-align:left;white-space:normal}
 .flash{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line2);
   color:var(--tx);border-radius:999px;padding:9px 18px;font-size:14px;z-index:70;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;
   box-shadow:0 10px 30px rgba(0,0,0,.45)}
@@ -767,7 +768,13 @@ async function importFile(file){
     DB.patches=Array.isArray(j.patches)?j.patches:[];
     }
     /* o registro de uso viaja junto no backup: ao restaurar num aparelho novo, continua */
-    if(j.saude&&j.saude.v===1&&j.saude.dias){SAU=j.saude;salvarSaude()}
+    if(j.saude&&j.saude.v===1&&j.saude.dias){
+      /* junta com o Saúde que já existe: o arquivo vale nos dias que ele traz, os outros dias (ex.: do Atalho) ficam */
+      const nv=j.saude;
+      if(SAU&&SAU.dias){for(const d in SAU.dias)nv.dias[d]=Object.assign({},SAU.dias[d],nv.dias[d]||{});
+        const vis=new Set((nv.treinos||[]).map(x=>x.inicio));nv.treinos=[...(nv.treinos||[]),...(SAU.treinos||[]).filter(x=>!vis.has(x.inicio))].sort((a,b)=>a.inicio.localeCompare(b.inicio));
+        const ks=Object.keys(nv.dias).sort();nv.de=ks[0];nv.ate=ks[ks.length-1]}
+      SAU=nv;salvarSaude()}
     if(j.uso&&j.uso.v===1&&(j.uso.aberturas||0)>=(USO.aberturas||0))USO=Object.assign(usoVazio(),j.uso);
     registrarUso("importar_backup",{sessoes:DB.sessions.length});gravarUso();
     NUV.substituir=true;normalizeAll();aplicarPatches();persist();render();
@@ -2448,6 +2455,63 @@ function barrasEmp({dias,partes,yFmt=v=>Math.round(v),w=400,h=170}){
   return o+"</svg>";
 }
 const mediaDe=(l,k)=>{const v=l.map(d=>d[k]).filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+/* ===== Análises do histórico do Saúde (05/12/2026): tendência mensal, comparativos e relação com os treinos ===== */
+function analisesSaude(){
+  if(!SAU||!SAU.dias)return "";
+  const D=SAU.dias, fim=SAU.ate||todayISO(), F=ts(fim);
+  const dia=i=>isoD(F-i*DAY);
+  const val=(d,k)=>{const x=D[d];if(!x)return null;if(k==="sono")return x.sono&&x.sono.total>0?x.sono.total/60:null;if(k==="profundo")return x.sono&&x.sono.profundo?x.sono.profundo/60:null;const v=x[k];return v!=null&&isFinite(v)?v:null};
+  const med=(k,a,b)=>{let s=0,n=0;for(let i=a;i<b;i++){const v=val(dia(i),k);if(v!=null){s+=v;n++}}return n?s/n:null};
+  /* dias com treino: sessões do app + treinos de força do Watch */
+  const diasTreino=new Set((DB.sessions||[]).map(s=>s.data));
+  for(const w of (SAU.treinos||[]))if(/Strength|Functional|Core|Cross|HighIntensity/.test(w.tipo))diasTreino.add(w.inicio.slice(0,10));
+  const M=[["sono","Sono","h",v=>fmt1(v)+" h",1],["profundo","Sono profundo","h",v=>hMin(v*60),1],["kcalAtiva","Kcal ativas","",v=>milhar(v),1],["passos","Passos","",v=>milhar(v),1],
+    ["fcRepouso","FC de repouso","bpm",v=>Math.round(v)+" bpm",-1],["vfc","VFC","ms",v=>Math.round(v)+" ms",1],["vo2max","VO₂ máx.","",v=>fmt1(v),1],["peso","Peso","kg",v=>fmt1(v)+" kg",0]];
+  const seta=(a,b,bom)=>{if(a==null||b==null||!b)return "";const pc=(a-b)/b*100;if(Math.abs(pc)<2)return `<small style="color:var(--faint)">=</small>`;
+    const cor=bom===0?"var(--faint)":(pc>0)===(bom>0)?"var(--green)":"var(--red)";return `<small style="color:${cor}">${pc>0?"▲":"▼"}${Math.abs(Math.round(pc))}%</small>`};
+  const linhas=M.map(([k,nome,,f,bom])=>{const a=med(k,0,30),b=med(k,30,60),c=med(k,365,395);if(a==null&&b==null&&c==null)return "";
+    return `<tr><td>${nome}</td><td><b>${a==null?"—":f(a)}</b></td><td>${b==null?"—":f(b)} ${seta(a,b,bom)}</td><td>${c==null?"—":f(c)} ${seta(a,c,bom)}</td></tr>`}).join("");
+  /* tendência mensal (24 meses) */
+  const met=UI.anaMet||"sono", meses=[];
+  const f0=new Date(F);for(let i=23;i>=0;i--){const d=new Date(Date.UTC(f0.getUTCFullYear(),f0.getUTCMonth()-i,1));meses.push(d.toISOString().slice(0,7))}
+  const porMes=meses.map(m=>{if(met==="treinos")return [...diasTreino].filter(d=>d.startsWith(m)).length;
+    let s=0,n=0;for(const d in D)if(d.startsWith(m)){const v=val(d,met);if(v!=null){s+=v;n++}}return n?s/n:null});
+  const opc=[["sono","Sono"],["fcRepouso","FC repouso"],["vfc","VFC"],["peso","Peso"],["kcalAtiva","Kcal ativas"],["passos","Passos"],["vo2max","VO₂"],["treinos","Treinos/mês"]];
+  const cores={sono:"#6DA3C7",fcRepouso:"var(--red)",vfc:"var(--green)",peso:"var(--blue)",kcalAtiva:"var(--acc)",passos:"var(--green)",vo2max:"#A78BFA",treinos:"var(--amber)"};
+  const fmtM=met==="sono"?(v=>fmt1(v)+"h"):met==="peso"||met==="vo2max"?(v=>fmt1(v)):(v=>v>=1000?fmt1(v/1000)+"k":Math.round(v));
+  const graf=met==="treinos"?chart({xs:meses,xLabels:meses.map((m,i)=>i===20?"":m.slice(5)+"/"+m.slice(2,4)),bars:{vals:porMes,color:cores.treinos},yFmt:fmtM,h:160})
+    :chart({xs:meses,xLabels:meses.map((m,i)=>i===20?"":m.slice(5)+"/"+m.slice(2,4)),series:[{pts:porMes.map((v,i)=>[i,v]),color:cores[met],dots:true}],yFmt:fmtM,h:160});
+  /* treino x recuperação (últimos 365 dias): noite seguinte e manhã seguinte */
+  const g={t:{s:[],v:[],f:[],k:[]},d:{s:[],v:[],f:[],k:[]}};
+  for(let i=1;i<365;i++){const d=dia(i),seg=dia(i-1),G=diasTreino.has(d)?g.t:g.d;
+    const s=val(seg,"sono"),v=val(seg,"vfc"),f=val(seg,"fcRepouso"),k=val(d,"kcalAtiva");
+    if(s!=null)G.s.push(s);if(v!=null)G.v.push(v);if(f!=null)G.f.push(f);if(k!=null)G.k.push(k)}
+  const mm=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null;
+  const comp=(nome,a,b,f)=>a==null||b==null?"":`<tr><td>${nome}</td><td><b>${f(a)}</b></td><td>${f(b)}</td></tr>`;
+  const st=mm(g.t.s),sd=mm(g.d.s),vt=mm(g.t.v),vd=mm(g.d.v),ft=mm(g.t.f),fd=mm(g.d.f),kt=mm(g.t.k),kd=mm(g.d.k);
+  /* frases automáticas */
+  const fr=[];
+  if(st!=null&&sd!=null){const df=Math.round((st-sd)*60);if(Math.abs(df)>=10)fr.push(`Nas noites depois de treinar você dorme <b>${Math.abs(df)} min ${df>0?"a mais":"a menos"}</b> do que nos dias de descanso.`)}
+  if(vt!=null&&vd!=null&&Math.abs(vt-vd)>=3)fr.push(`A VFC do dia seguinte ao treino fica <b>${Math.round(Math.abs(vt-vd))} ms ${vt>vd?"mais alta":"mais baixa"}</b>${vt<vd?" (sinal de recuperação em andamento)":""}.`);
+  const fA=med("fcRepouso",0,90),fB=med("fcRepouso",365,455);if(fA!=null&&fB!=null&&Math.abs(fA-fB)>=1)fr.push(`FC de repouso média dos últimos 3 meses: <b>${Math.round(fA)} bpm</b>, contra ${Math.round(fB)} bpm no mesmo período do ano passado (${fA<fB?"melhorou":"subiu"}).`);
+  let n7=0,nS=0;for(let i=0;i<90;i++){const v=val(dia(i),"sono");if(v!=null){nS++;if(v>=7)n7++}}
+  if(nS)fr.push(`Dormiu 7 h ou mais em <b>${n7} de ${nS} noites</b> registradas nos últimos 90 dias (${Math.round(n7/nS*100)}%).`);
+  const sem=[0,0,0,0,0,0,0].map(()=>[]);for(let i=0;i<180;i++){const d=dia(i),v=val(d,"sono");if(v!=null)sem[new Date(ts(d)).getDay()].push(v)}
+  const ms=sem.map(mm),ok=ms.map((v,i)=>[v,i]).filter(x=>x[0]!=null);
+  if(ok.length>=5){ok.sort((a,b)=>a[0]-b[0]);const pi=ok[0],me=ok[ok.length-1];fr.push(`Pior noite da semana (6 meses): <b>${DIAS_S[pi[1]]}</b> com ${fmt1(pi[0])} h; melhor: <b>${DIAS_S[me[1]]}</b> com ${fmt1(me[0])} h (dia em que acordou).`)}
+  const pA=med("peso",0,30)??null,pB=med("peso",180,210);if(pA!=null&&pB!=null)fr.push(`Peso no Saúde: ${fmt1(pB)} kg há 6 meses e <b>${fmt1(pA)} kg</b> agora.`);
+  return `<div class="card"><div class="ch"><b class="stit">${ic("evol",17)}Análises do histórico</b><span class="tag">desde ${brDate(SAU.de||fim).slice(3)}</span></div>
+    ${fr.length?`<ul class="sub" style="line-height:1.55;padding-left:18px;margin:4px 0 10px">${fr.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}
+    <div class="chips" style="margin:6px 0 4px;flex-wrap:wrap">${opc.map(([k,l])=>`<button class="chip ${met===k?"on":""}" onclick="UI.anaMet='${k}';render()">${l}</button>`).join("")}</div>
+    <div class="sub" style="margin-bottom:4px">Média por mês, últimos 24 meses</div>${graf}
+    <div class="sub" style="margin:12px 0 4px"><b>Comparativo</b> (média por dia)</div>
+    <table class="tana"><tr><th></th><th>30 dias</th><th>30 anteriores</th><th>há 1 ano</th></tr>${linhas}</table>
+    ${st!=null||vt!=null?`<div class="sub" style="margin:12px 0 4px"><b>Treino e recuperação</b> (último ano)</div>
+    <table class="tana"><tr><th></th><th>após treino</th><th>após descanso</th></tr>
+      ${comp("Sono da noite",st,sd,v=>fmt1(v)+" h")}${comp("VFC no dia seguinte",vt,vd,v=>Math.round(v)+" ms")}${comp("FC repouso no dia seguinte",ft,fd,v=>Math.round(v)+" bpm")}${comp("Kcal ativas no dia",kt,kd,v=>milhar(v))}</table>
+    <div class="sub" style="margin-top:4px;opacity:.75">Dia de treino = sessão registrada no app ou treino de força no Watch.</div>`:""}
+  </div>`;
+}
 function vSaude(){
   const voltar=`<button class="btn-g btn-sm" style="border:none;padding:6px 2px;color:var(--acc-tx);display:inline-flex;align-items:center;gap:4px" onclick="irPara('inicio')">${ic("chevL",16,2.4)}Início</button>`;
   const entrada=`<input id="fileSaude" type="file" accept=".zip,.xml,application/zip,text/xml" style="display:none" onchange="if(this.files[0])importarSaude(this.files[0]);this.value=''">`;
@@ -2479,6 +2543,8 @@ function vSaude(){
   const linha=(k,cor,fmt)=>{const pts=dias.map((d,i)=>[i,d[k]]).filter(p=>p[1]!=null);return pts.length>1?chart({xs:dias.map(d=>d.dia),xLabels:dias.map(d=>brDate(d.dia).slice(0,5)),yFmt:fmt||(v=>Math.round(v)),series:[{pts,color:cor,dots:P<=30}],h:150}):""};
   let h=`${voltar}<h1>Saúde</h1><div class="sub">Do Apple Saúde · dados até ${brDate(fim)}${SAU.importadoEm?` · arquivo importado em ${brDate(isoD(Date.parse(SAU.importadoEm)))}`:""}</div>
   ${statusBuscaSaude()}
+
+  ${analisesSaude()}
 
   <div class="chips" style="margin-top:12px">${[[7,"7 dias"],[30,"30 dias"],[90,"90 dias"],[365,"1 ano"]].map(([v,l])=>`<button class="chip ${P===v?"on":""}" onclick="UI.saudePer=${v};render()">${l}</button>`).join("")}</div>
 
@@ -2610,7 +2676,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12f`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12g`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
