@@ -2502,7 +2502,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env}`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12b`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
