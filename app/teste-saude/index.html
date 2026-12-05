@@ -2691,7 +2691,7 @@ window.buscarSaudeAgora=async()=>{
 };
 /* liga a nuvem colando a senha da área de transferência (05/12/2026) */
 window.colarSenhaNuvem=async()=>{
-  let s="";try{s=(await navigator.clipboard.readText()||"").trim()}catch(e){}
+  let s="";try{s=(await navigator.clipboard.readText()||"").trim().replace(/^Bearer\s+/i,"").trim()}catch(e){}
   if(!/^\S{16,}$/.test(s)){flash("Não achei a senha copiada. Copie a senha e tente de novo.");return}
   SAUCFG.url=SAUCFG.url||"https://treino.lucas-comarela.workers.dev";SAUCFG.token=s;SAUCFG.ultimaBusca=null;gravarCfgSaude();
   flash("Nuvem ligada ✓ Sincronizando…");render();buscarSaudeAgora();setTimeout(async()=>{await puxarNuvem();render()},800);
