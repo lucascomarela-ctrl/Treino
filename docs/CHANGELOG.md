@@ -93,3 +93,7 @@ O backup não foi para o repositório (é público).
 - Publicação no GitHub Pages por GitHub Actions (só a pasta `app/`); endereço e dados do iPhone mantidos.
 - Adicionados `worker/` (Cloudflare Worker + D1, ainda sem uso), `docs/` e `CLAUDE.md`.
 - Proposta de reestruturação guardada em `rascunho-v2/`, fora da publicação.
+
+## 05/12/2026 (05/12d)
+- Importar backup com a nuvem ligada agora JUNTA com os dados existentes (por id e por dia + treino), sem duplicar.
+- Rodapé: no ícone da Tela de Início (iOS 26) o app ocupa a tela toda, sem a faixa preta embaixo da barra de abas.

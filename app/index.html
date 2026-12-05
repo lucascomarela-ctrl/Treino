@@ -738,10 +738,24 @@ async function importFile(file){
     const m=j.measures||j.medidas||j.medidas_completas;
     const p=j.plan||j.plano||j.plano_vigente;
     if(!Array.isArray(s)){flash("Arquivo inválido — esperava o backup .json do App");return}
+    if(nuvemCfg()){
+      /* com a nuvem ligada, importar JUNTA com o que já existe (por id e, se o id for outro, pelo mesmo dia + treino),
+         para não perder treino feito em outro aparelho */
+      const chave=x=>`${x.data}|${normNome(x.treinoNome||"")}`, nSets=x=>(x.exercicios||[]).reduce((a,e)=>a+((e.sets||[]).length),0);
+      const res=[],porId=new Map(),porChave=new Map();
+      for(const x of [...DB.sessions,...s]){let i=porId.has(x.id)?porId.get(x.id):porChave.get(chave(x));
+        if(i===undefined){i=res.length;res.push(x)}else if(nSets(x)>=nSets(res[i]))res[i]=x;
+        porId.set(x.id,i);porChave.set(chave(x),i)}
+      DB.sessions=res.sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+      if(Array.isArray(m)){const mm=new Map();for(const x of [...DB.measures,...m])mm.set(x.id||x.data,x);DB.measures=[...mm.values()].sort((a,b)=>String(b.data).localeCompare(String(a.data)))}
+      if(p)DB.plan=p;
+      DB.patches=[...new Set([...(DB.patches||[]),...(Array.isArray(j.patches)?j.patches:[])])];
+    }else{
     DB.sessions=s;
     if(Array.isArray(m))DB.measures=m;
     if(p)DB.plan=p;
     DB.patches=Array.isArray(j.patches)?j.patches:[];
+    }
     /* o registro de uso viaja junto no backup: ao restaurar num aparelho novo, continua */
     if(j.saude&&j.saude.v===1&&j.saude.dias){SAU=j.saude;salvarSaude()}
     if(j.uso&&j.uso.v===1&&(j.uso.aberturas||0)>=(USO.aberturas||0))USO=Object.assign(usoVazio(),j.uso);
@@ -1997,7 +2011,7 @@ function vBkp(){
   </div>
   <div class="card" style="padding:2px 16px">
     <button class="lrow" onclick="document.getElementById('fileIn').click()"><span class="ic">${ic("upl",20)}</span>
-      <span class="tx"><b>Importar backup</b><small>Substitui os dados deste aparelho; pede confirmação antes</small></span>${ic("chevR",18)}</button>
+      <span class="tx"><b>Importar backup</b><small>${nuvemCfg()?"Junta com os dados da nuvem, sem duplicar":"Substitui os dados deste aparelho; pede confirmação antes"}</small></span>${ic("chevR",18)}</button>
     <button class="lrow" onclick="enviarParaClaude()"><span class="ic" style="color:var(--acc-tx)">${ic("spark",20)}</span>
       <span class="tx"><b>Enviar para o Claude</b><small>Código do app e todos os dados num arquivo só, para pedir ajustes</small></span>${ic("chevR",18)}</button>
   </div>
@@ -2006,7 +2020,7 @@ function vBkp(){
 }
 /* importar substitui tudo: confirma antes, mostrando o que será trocado */
 window.pedirImport=file=>openModal(`<h2>Importar backup?</h2><div class="sub">${esc(file.name)}</div>
-  <div class="sub" style="margin-top:10px;line-height:1.5">Os dados deste aparelho (${DB.sessions.length} sessões e ${DB.measures.length} medidas) serão substituídos pelos do arquivo. Se quiser guardar os atuais, exporte um backup antes.</div>`,
+  <div class="sub" style="margin-top:10px;line-height:1.5">${nuvemCfg()?`Os treinos e medidas do arquivo serão juntados aos atuais (${DB.sessions.length} sessões e ${DB.measures.length} medidas), sem duplicar o mesmo treino do mesmo dia. O resultado vai para a nuvem.`:`Os dados deste aparelho (${DB.sessions.length} sessões e ${DB.measures.length} medidas) serão substituídos pelos do arquivo. Se quiser guardar os atuais, exporte um backup antes.`}</div>`,
   [{label:"Cancelar",cls:"btn-g",esc:true},{label:"Importar",cls:"btn-p",fn:()=>importFile(file)}]);
 const diasDesde=iso=>Math.max(0,Math.floor((Date.now()-Date.parse(iso))/DAY));
 window.exportarBackup=()=>{
@@ -2581,7 +2595,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12c`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12d`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
@@ -2682,6 +2696,15 @@ function sincronizarViewport(){
   st.setProperty("--vvh",Math.round(vv?vv.height:window.innerHeight)+"px");
   st.setProperty("--vvt",Math.round(vv?vv.offsetTop:0)+"px");
   document.body.classList.toggle("kb",comTeclado);
+  /* 05/12/2026: no ícone da Tela de Início (modo app) o iOS 26 às vezes informa uma área visível ~59px menor
+     que a tela, e a barra de abas sobe deixando uma faixa preta no rodapé. Sem teclado, o #shell passa a ter
+     a altura da tela inteira; com teclado, volta ao normal (CSS). */
+  const sh=elShell();
+  if(sh&&navigator.standalone){
+    const alto=window.innerWidth>window.innerHeight?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
+    if(!comTeclado&&alto>window.innerHeight+20){sh.style.bottom="auto";sh.style.height=alto+"px"}
+    else{sh.style.bottom="";sh.style.height=""}
+  }
 }
 window.sincronizarViewport=sincronizarViewport;
 /* teclado fechado e nenhum campo ativo: se a pagina ficou deslocada, volta ao zero */
