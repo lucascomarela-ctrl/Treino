@@ -55,6 +55,8 @@ async function receberSaude(req, env) {
   const texto = await req.text();
   let corpo;
   try { corpo = JSON.parse(texto); } catch { return json(req, { erro: 'corpo não é JSON' }, 400); }
+  // aceita "passos-valor" (hífen) igual a "passos_valor"
+  corpo = Object.fromEntries(Object.entries(corpo).map(([k, v]) => [k.trim().replace(/-/g, "_"), v]));
   const agora = new Date().toISOString();
   // guarda o último envio cru (ajuda a conferir o Atalho na primeira vez)
   await env.DB.prepare('INSERT INTO bruto (id, corpo, recebidoEm) VALUES (1, ?1, ?2) ON CONFLICT(id) DO UPDATE SET corpo = excluded.corpo, recebidoEm = excluded.recebidoEm')
