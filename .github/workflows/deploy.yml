@@ -10,6 +10,12 @@ permissions:
   pages: write
   id-token: write
 
+# Um push atrás do outro: espera o anterior terminar em vez de brigar pela publicação
+# (era isso que gerava os e-mails de "app job failed").
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
 jobs:
   app:
     runs-on: ubuntu-latest
