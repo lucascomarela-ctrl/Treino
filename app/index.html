@@ -591,11 +591,17 @@ function nuvemCfg(){
 }
 let tNuv=null, nuvOcupada=false, nuvDeNovo=false;
 function agendarNuvem(){NUV.sujo=true;gravarNuv();clearTimeout(tNuv);tNuv=setTimeout(()=>enviarNuvem(),3000)}
+/* Saúde: une os dias dos dois lados (o histórico da nuvem nunca some por causa de um aparelho com poucos dias) */
+function juntarSaude(a,b){
+  if(!a||!a.dias)return b||a||null;if(!b||!b.dias)return a;
+  const s={...b,...a,dias:{...b.dias}};for(const d in a.dias)s.dias[d]=Object.assign({},b.dias[d]||{},a.dias[d]);
+  const vis=new Set((a.treinos||[]).map(x=>x.inicio));s.treinos=[...(a.treinos||[]),...(b.treinos||[]).filter(x=>!vis.has(x.inicio))].sort((x,y)=>x.inicio.localeCompare(y.inicio));
+  const ks=Object.keys(s.dias).sort();s.de=ks[0];s.ate=ks[ks.length-1];return s}
 function juntarDados(loc,nuv){
   const porId=(a,b)=>{const m=new Map();for(const x of (b||[]))m.set(x.id,x);for(const x of (a||[]))m.set(x.id,x);return [...m.values()]};
   return{...nuv,...loc,sessions:porId(loc.sessions,nuv.sessions).sort((x,y)=>String(y.data).localeCompare(String(x.data))),
     measures:porId(loc.measures,nuv.measures).sort((x,y)=>String(y.data).localeCompare(String(x.data))),
-    plan:loc.plan||nuv.plan,patches:[...new Set([...(nuv.patches||[]),...(loc.patches||[])])],saude:loc.saude||nuv.saude};
+    plan:loc.plan||nuv.plan,patches:[...new Set([...(nuv.patches||[]),...(loc.patches||[])])],saude:juntarSaude(loc.saude,nuv.saude)};
 }
 function saudeSoNuvem(){try{return localStorage.getItem(SO_NUVEM)==="1"}catch(e){return false}}
 function aplicarDadosNuvem(d){
@@ -618,7 +624,9 @@ async function enviarNuvem(){
     if(saudeSoNuvem()&&!SAU){const x=await nuvemFetch(c,"/dados");
       if(x.r.ok&&x.j.dados&&x.j.dados.saude&&x.j.dados.saude.dias)SAU=x.j.dados.saude;else throw new Error("não consegui trazer o Saúde da nuvem")}
     let base=NUV.versao==null?null:NUV.versao, juntou=false;
-    if(NUV.substituir){const {j}=await nuvemFetch(c,"/dados/versoes");base=j.versoes&&j.versoes[0]?j.versoes[0].versao:null}
+    /* 05/12/2026: nunca sobrescreve a nuvem. Sem versão conhecida (aparelho novo, importação) o servidor responde 409
+       e o app junta o que tem com o que está na nuvem antes de gravar. */
+    if(NUV.substituir)base=null;
     for(let t=0;t<3;t++){
       const {r,j}=await nuvemFetch(c,"/dados",{method:"POST",body:JSON.stringify({dados:exportPayload(),base,aparelho:navigator.userAgent.slice(0,80)})});
       if(r.status===409&&j.dados){aplicarDadosNuvem(juntarDados(exportPayload(),j.dados));base=j.versao;juntou=true;continue}
@@ -2022,7 +2030,7 @@ window.apagarMed=i=>{
 function vBkp(){
   const dias=USO.ultimoBackup?diasDesde(USO.ultimoBackup):null, quando=USO.ultimoBackup?brDate(isoD(Date.parse(USO.ultimoBackup))):"";
   return `<h1>Backup</h1><div class="sub">Os dados ficam na nuvem do Treino e numa cópia neste aparelho</div>${diagTela()}
-  ${nuvemCfg()?"":`<div class="card" style="border-color:var(--acc)"><div class="acao"><span class="ic">${ic("alert",20)}</span><div class="tx"><b>Ligar a nuvem neste aparelho</b><small>Uma vez só. Copie a senha do servidor (a mesma do Atalho) e toque no botão. Depois disso tudo é salvo na nuvem sozinho.</small></div></div>
+  ${nuvemCfg()&&!/senha recusada/.test(NUV.erro||"")?"":`<div class="card" style="border-color:var(--acc)"><div class="acao"><span class="ic">${ic("alert",20)}</span><div class="tx"><b>${nuvemCfg()?"Senha da nuvem errada":"Ligar a nuvem neste aparelho"}</b><small>Uma vez só. Copie a senha do servidor (a mesma do Atalho) e toque no botão. Depois disso tudo é salvo na nuvem sozinho.</small></div></div>
     <button class="btn-p btn-w" style="min-height:50px" onclick="colarSenhaNuvem()">Colar senha e ligar</button></div>`}
   <div class="card">
     <div class="stat3"><div><b>${DB.sessions.length}</b><small>sessões</small></div><div><b>${DB.measures.length}</b><small>medidas</small></div><div><b>${((DB.plan&&DB.plan.treinos)||[]).length}</b><small>treinos no plano</small></div></div>
@@ -2682,9 +2690,11 @@ window.buscarSaudeAgora=async()=>{
 /* liga a nuvem colando a senha da área de transferência (05/12/2026) */
 window.colarSenhaNuvem=async()=>{
   let s="";try{s=(await navigator.clipboard.readText()||"").trim().replace(/^Bearer\s+/i,"").trim()}catch(e){}
-  if(!/^\S{16,}$/.test(s)){flash("Não achei a senha copiada. Copie a senha e tente de novo.");return}
+  /* pega só a senha, mesmo que venha com "Bearer", crases, aspas ou espaços invisíveis junto */
+  s=((s.match(/[A-Za-z0-9_\-]{16,}/g)||[]).sort((x,y)=>y.length-x.length)[0])||"";
+  if(!s){flash("Não achei a senha copiada. Copie a senha e tente de novo.");return}
   SAUCFG.url=SAUCFG.url||"https://treino.lucas-comarela.workers.dev";SAUCFG.token=s;SAUCFG.ultimaBusca=null;gravarCfgSaude();
-  flash("Nuvem ligada ✓ Sincronizando…");render();buscarSaudeAgora();setTimeout(async()=>{await puxarNuvem();render()},800);
+  NUV.erro=null;gravarNuv();flash("Nuvem ligada ✓ Sincronizando…");render();buscarSaudeAgora();setTimeout(async()=>{await puxarNuvem();render()},800);
 };
 window.configurarSaude=()=>openModal(`<h2>Busca automática</h2>
   <div class="sub" style="line-height:1.5">O Atalho do iPhone envia os dados do Saúde para o servidor do Treino, e o app busca de lá sozinho sempre que você abre.</div>
@@ -2703,7 +2713,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12k`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12m`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";

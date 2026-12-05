@@ -136,3 +136,7 @@ O backup não foi para o repositório (é público).
 - Backup: cartão "Ligar a nuvem neste aparelho" com botão Colar senha (uma vez só, sem digitar). Linha "Tela:" no topo da aba.
 - Medidas da tela vão para a nuvem junto com o uso (workflow mostra), para resolver o rodapé sem print.
 - Histórico do Saúde (2.654 dias) gravado na nuvem pela carga pendente (versão 19).
+
+## 05/12/2026 (05/12m)
+- Nuvem nunca é sobrescrita: importação e aparelho novo sempre juntam com a nuvem (servidor responde 409 e o app junta); Saúde junta por dia.
+- Senha errada: o cartão volta como "Senha da nuvem errada" com o botão de colar; o colar limpa Bearer, crases e espaços invisíveis.
