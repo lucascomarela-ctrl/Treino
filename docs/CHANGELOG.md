@@ -1,5 +1,10 @@
 # Changelog
 
+## 05/12/2026 · Nome Gnosys (em teste em /Treino/teste-saude/)
+- Lucas escolheu o nome **Gnosys** (tema Magia do Caos). Ícone: Estrela do Caos com uma anilha no centro, setas em brasa, fundo grafite.
+- Teste: `<title>` e `apple-mobile-web-app-title` = Gnosys, abertura "GNOSYS · Treino é ritual.", ícones em `app/teste-saude/icones/`.
+- O endereço e o armazenamento continuam os mesmos (`/Treino/`), então nenhum dado muda. Ícone e nome no iPhone só trocam reinstalando o atalho (uma vez, levando ao oficial).
+
 ## 05/12/2026 · Marca "Brasa refinada" (em teste em /Treino/teste-saude/)
 - Escolhida pelo Lucas entre 3 direções (proposta no artifact "Marca do Treino"). Base: Pulso e halter, nome Treino, frase "Mais forte que ontem.".
 - Ícone redesenhado: traço mais grosso, um pico alto, anilhas maiores, brilho brasa no fundo. Só em `app/teste-saude/icones/` por enquanto; o oficial segue com `app/icones/`.
