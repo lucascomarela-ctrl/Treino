@@ -97,3 +97,8 @@ O backup não foi para o repositório (é público).
 ## 05/12/2026 (05/12d)
 - Importar backup com a nuvem ligada agora JUNTA com os dados existentes (por id e por dia + treino), sem duplicar.
 - Rodapé: no ícone da Tela de Início (iOS 26) o app ocupa a tela toda, sem a faixa preta embaixo da barra de abas.
+
+## 05/12/2026 (05/12f)
+- Importar o exportar.zip do Saúde junta com os dias que já existiam (Atalho) e o histórico sobe para a nuvem.
+- Se o histórico não couber no aparelho, fica só na nuvem e o app busca de lá ao abrir (nunca sobe versão sem ele).
+- Aba Backup mostra uma linha de diagnóstico da tela (investigação da faixa do rodapé).

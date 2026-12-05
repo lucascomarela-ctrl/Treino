@@ -592,9 +592,10 @@ function juntarDados(loc,nuv){
     measures:porId(loc.measures,nuv.measures).sort((x,y)=>String(y.data).localeCompare(String(x.data))),
     plan:loc.plan||nuv.plan,patches:[...new Set([...(nuv.patches||[]),...(loc.patches||[])])],saude:loc.saude||nuv.saude};
 }
+function saudeSoNuvem(){try{return localStorage.getItem(SO_NUVEM)==="1"}catch(e){return false}}
 function aplicarDadosNuvem(d){
   DB={sessions:d.sessions||[],measures:d.measures||[],plan:d.plan||null,patches:d.patches||[]};
-  if(d.saude&&d.saude.v===1&&d.saude.dias){SAU=d.saude;try{localStorage.setItem("treino-saude-v1",JSON.stringify(SAU))}catch(e){}}
+  if(d.saude&&d.saude.v===1&&d.saude.dias){SAU=d.saude;try{localStorage.setItem("treino-saude-v1",JSON.stringify(SAU))}catch(e){try{localStorage.removeItem("treino-saude-v1");localStorage.setItem("treino-saude-sonuvem","1")}catch(_){}}}
   normalizeAll();try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
 }
 async function nuvemFetch(c,caminho,op){
@@ -608,6 +609,9 @@ async function enviarNuvem(){
   if(nuvOcupada){nuvDeNovo=true;return}
   nuvOcupada=true;clearTimeout(tNuv);
   try{
+    /* histórico do Saúde guardado só na nuvem e ainda não trazido: busca antes, para não subir versão sem ele */
+    if(saudeSoNuvem()&&!SAU){const x=await nuvemFetch(c,"/dados");
+      if(x.r.ok&&x.j.dados&&x.j.dados.saude&&x.j.dados.saude.dias)SAU=x.j.dados.saude;else throw new Error("não consegui trazer o Saúde da nuvem")}
     let base=NUV.versao==null?null:NUV.versao, juntou=false;
     if(NUV.substituir){const {j}=await nuvemFetch(c,"/dados/versoes");base=j.versoes&&j.versoes[0]?j.versoes[0].versao:null}
     for(let t=0;t<3;t++){
@@ -629,7 +633,7 @@ async function puxarNuvem(){
     const ult=v.j.versoes&&v.j.versoes[0];
     if(!ult){if(DB.sessions.length)await enviarNuvem();return}
     NUV.checado=new Date().toISOString();
-    if(ult.versao===NUV.versao){NUV.erro=null;gravarNuv();return}
+    if(ult.versao===NUV.versao&&!(saudeSoNuvem()&&!SAU)){NUV.erro=null;gravarNuv();return}
     const {r,j}=await nuvemFetch(c,"/dados");
     if(!r.ok||!j.dados)throw new Error(j.erro||("servidor respondeu "+r.status));
     if(NUV.versao==null&&DB.sessions.length){
@@ -2394,8 +2398,13 @@ async function lerArquivoSaude(file,aoProgresso){
 const SAUDE_KEY="treino-saude-v1";
 let SAU=null;
 try{const j=JSON.parse(localStorage.getItem(SAUDE_KEY)||"null");if(j&&j.v===1&&j.dias)SAU=j}catch(e){}
-function salvarSaude(){try{if(SAU)localStorage.setItem(SAUDE_KEY,JSON.stringify(SAU));else localStorage.removeItem(SAUDE_KEY);agendarNuvem();return true}
-  catch(e){flash("Aviso: não coube no armazenamento do aparelho");return false}}
+/* 05/12/2026: se o histórico do Saúde não couber no aparelho, ele fica só na nuvem (marca SO_NUVEM)
+   e o app busca de lá ao abrir, sem nunca subir uma versão sem o Saúde. */
+const SO_NUVEM="treino-saude-sonuvem";
+function salvarSaude(){try{if(SAU)localStorage.setItem(SAUDE_KEY,JSON.stringify(SAU));else localStorage.removeItem(SAUDE_KEY);localStorage.removeItem(SO_NUVEM);agendarNuvem();return true}
+  catch(e){try{localStorage.removeItem(SAUDE_KEY);localStorage.setItem(SO_NUVEM,"1")}catch(_){}
+    if(nuvemCfg()){agendarNuvem();flash("Histórico do Saúde grande: guardado na nuvem");return true}
+    flash("Aviso: não coube no armazenamento do aparelho");return false}}
 const TIPO_TREINO={TraditionalStrengthTraining:"Musculação",FunctionalStrengthTraining:"Treino funcional",CoreTraining:"Core",
   HighIntensityIntervalTraining:"HIIT",Running:"Corrida",Walking:"Caminhada",Hiking:"Trilha",Cycling:"Ciclismo",Swimming:"Natação",
   Elliptical:"Elíptico",StairClimbing:"Escada",Stairs:"Escadas",Rowing:"Remo",Yoga:"Yoga",Pilates:"Pilates",Flexibility:"Alongamento",
@@ -2601,7 +2610,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12e`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12f`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
@@ -2620,7 +2629,10 @@ window.importarSaude=async file=>{
     });
     const nd=Object.keys(r.dias).length;
     if(!nd&&!r.treinos.length)throw new Error("O arquivo não tem dados de saúde reconhecidos");
-    const ant=SAU;SAU=r;
+    const ant=SAU;
+    /* o arquivo traz o histórico todo; dias que só existem no que já havia (ex.: vindos do Atalho depois da exportação) ficam */
+    if(ant&&ant.dias)for(const d in ant.dias)if(!r.dias[d])r.dias[d]=ant.dias[d];
+    SAU=r;
     if(!salvarSaude()){SAU=ant;throw new Error("Não coube no armazenamento do aparelho")}
     registrarUso("saude_importar_ok",{dias:nd,treinos:r.treinos.length,seg:Math.round((Date.now()-t0)/1000)});gravarUso();
     closeModal();TAB="saude";render();
