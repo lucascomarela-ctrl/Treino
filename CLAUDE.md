@@ -50,6 +50,11 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
 - 05/12/2026: todos os dados do app ficam na nuvem (Worker `/dados`, D1 `dados_partes`/`dados_versoes`, 10 últimas versões, mesmo token do Saúde). O aparelho guarda só uma cópia local. Ver bloco "nuvem" no `app/index.html`.
 - Atalho do Lucas: valores chegam com ponto decimal ("1784.686"); totais diários agrupados por Dia; automação "ao fechar o WhatsApp".
 
+## Conta única (05/12/2026)
+- A conta é a do Supabase Auth do Jardim Digital (`jlsgozzuoakjfiqzatid`); o login passa pela função `ia` de lá (`CONTAS_URL` no app e no Worker). Bloco "conta única" no `app/index.html`, chave `treino-conta-v1`.
+- O Worker aceita a senha (`TOKEN_SAUDE`) ou a sessão de uma conta ligada (tabela `contas`). Só quem tem a senha liga uma conta (`POST /conta/vincular`). O Atalho do iPhone segue com a senha: não trocar.
+- A volta do Google chega em `#access_token=...`: não usar `location.hash` para navegação.
+
 ## Marca (05/12/2026)
 - Direção escolhida: "Brasa refinada" (Pulso e halter com traço forte). Frase: "Mais forte que ontem.". Tom: parceiro de treino, curto, sem sermão.
 - Aplicada só em `app/teste-saude/` (ícones próprios em `app/teste-saude/icones/`). Oficial ainda com o ícone anterior até o Lucas aprovar.

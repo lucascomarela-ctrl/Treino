@@ -587,8 +587,83 @@ let NUV={};try{NUV=JSON.parse(localStorage.getItem(NUVEM_KEY)||"{}")||{}}catch(e
 const gravarNuv=()=>{try{localStorage.setItem(NUVEM_KEY,JSON.stringify(NUV))}catch(e){}};
 function nuvemCfg(){
   let c={};try{c=JSON.parse(localStorage.getItem("treino-saude-cfg-v1")||"{}")||{}}catch(e){}
-  return c.token?{url:(c.url||"https://treino.lucas-comarela.workers.dev").replace(/\/+$/,""),token:c.token}:null;
+  const url=(c.url||"https://treino.lucas-comarela.workers.dev").replace(/\/+$/,"");
+  return c.token?{url,token:c.token}:contaLigada()?{url,conta:true}:null;
 }
+/* ======================= conta única (05/12/2026) =======================
+   A mesma conta do Jardim Digital (Supabase Auth) abre a nuvem do Treino, no lugar da senha do servidor.
+   O login é feito no servidor de contas (CONTAS_URL); o servidor do Treino confere a sessão e só aceita
+   conta que foi ligada a ele. Ligar: entrar com a conta num aparelho que já tem a senha do servidor.
+   O Atalho do iPhone continua usando a senha. */
+const CONTA_KEY="treino-conta-v1", CONTAS_URL="https://jlsgozzuoakjfiqzatid.supabase.co/functions/v1/ia";
+let CONTA=null;try{CONTA=JSON.parse(localStorage.getItem(CONTA_KEY)||"null")}catch(e){}
+const gravarConta=()=>{try{if(CONTA)localStorage.setItem(CONTA_KEY,JSON.stringify(CONTA));else localStorage.removeItem(CONTA_KEY)}catch(e){}};
+function contaLigada(){return !!(CONTA&&CONTA.refresh&&CONTA.vinculada)}
+async function contasPost(rota,corpo,acesso){
+  const r=await fetch(CONTAS_URL+"/"+rota,{method:"POST",headers:{"Content-Type":"application/json",...(acesso?{Authorization:"Bearer "+acesso}:{})},body:JSON.stringify(corpo||{})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.erro||"servidor de contas respondeu "+r.status);
+  return j;
+}
+let renovandoConta=null;
+async function contaAcesso(){
+  if(!CONTA||!CONTA.refresh)throw new Error("entre com a conta");
+  if(!CONTA.expira||CONTA.expira*1000-Date.now()<60000){
+    if(!renovandoConta)renovandoConta=contasPost("conta/renovar",{refresh:CONTA.refresh}).then(j=>{Object.assign(CONTA,j.sessao);gravarConta()}).finally(()=>{renovandoConta=null});
+    await renovandoConta;
+  }
+  return CONTA.access;
+}
+/* liga a conta a este Treino (com a senha do servidor) ou confere se já está ligada (sem a senha) */
+async function vincularConta(){
+  let c={};try{c=JSON.parse(localStorage.getItem("treino-saude-cfg-v1")||"{}")||{}}catch(e){}
+  const url=(c.url||"https://treino.lucas-comarela.workers.dev").replace(/\/+$/,""), acesso=await contaAcesso();
+  const r=c.token?await fetch(url+"/conta/vincular",{method:"POST",headers:{Authorization:"Bearer "+c.token,"Content-Type":"application/json"},body:JSON.stringify({sessao:acesso})})
+    :await fetch(url+"/conta",{headers:{Authorization:"Bearer "+acesso}});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.erro||"servidor do Treino respondeu "+r.status);
+  CONTA.vinculada=!!j.vinculada;gravarConta();
+  return CONTA.vinculada;
+}
+async function contaEntrou(sessao){
+  CONTA={access:sessao.access,refresh:sessao.refresh,expira:sessao.expira,email:sessao.email||"",uid:sessao.uid||""};gravarConta();
+  try{
+    if(await vincularConta()){flash("Conta conectada ✓");puxarNuvem();if(typeof buscaSilenciosaSaude==="function")buscaSilenciosaSaude()}
+    else flash("Conta sem acesso a este Treino ainda");
+  }catch(e){flash("Entrou, mas não consegui ligar: "+(e.message||e))}
+  render();
+}
+window.abrirConta=async()=>{
+  if(CONTA&&CONTA.refresh){
+    return openModal(`<h2>Conta</h2><div class="sub" style="line-height:1.5">Conectado como <b>${esc(CONTA.email||"")}</b>.<br>${CONTA.vinculada?"Este aparelho acessa a nuvem do Treino com a conta.":"Esta conta ainda não tem acesso a este Treino. Entre com ela uma vez num aparelho que já tem a senha do servidor (ou cole a senha em Saúde > Busca automática e toque em Ligar)."}</div>`,
+      [{label:"Fechar",cls:"btn-g",esc:true},{label:"Sair da conta",cls:"btn-g",fn:()=>{CONTA=null;gravarConta();flash("Saiu da conta");render()}},
+       ...(CONTA.vinculada?[]:[{label:"Ligar",cls:"btn-p",fn:async()=>{try{flash(await vincularConta()?"Conta ligada ✓":"Ainda sem acesso");puxarNuvem()}catch(e){flash("Não consegui: "+(e.message||e))}render()}}])]);
+  }
+  let op={};try{op=await contasPost("conta/opcoes",{})}catch(e){}
+  window.__ctE=window.__ctS=undefined;
+  openModal(`<h2>Conta</h2><div class="sub" style="line-height:1.5">A mesma conta do Jardim Digital. Com ela, o aparelho acessa a nuvem do Treino sem precisar da senha do servidor.</div>
+    <label class="sub" style="display:block;margin-top:12px">E-mail</label>
+    <input type="email" oninput="window.__ctE=this.value" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label class="sub" style="display:block;margin-top:10px">Senha</label>
+    <input type="password" oninput="window.__ctS=this.value" autocomplete="current-password">`,
+    [{label:"Entrar",cls:"btn-p",fn:async()=>{
+       const email=String(window.__ctE||"").trim(), senha=String(window.__ctS||"");window.__ctE=window.__ctS=undefined;
+       flash("Entrando…");
+       try{const j=await contasPost("conta/entrar",{email,senha});await contaEntrou(j.sessao)}
+       catch(e){flash("Não consegui entrar: "+(e.message||e))}}},
+     ...(op.google&&op.auth?[{label:"Entrar com Google",cls:"btn-g",fn:()=>{location.href=op.auth+"/authorize?provider=google&redirect_to="+encodeURIComponent(location.origin+location.pathname)}}]:[]),
+     {label:"Cancelar",cls:"btn-g",esc:true}],{col:true});
+};
+/* volta do Google: a sessão chega no fim do endereço (#access_token=...). Lê, limpa o endereço e confere. */
+setTimeout(async()=>{
+  const h=(location.hash||"").replace(/^#/,"");
+  if(!/(^|&)(access_token|error_description)=/.test(h))return;
+  const p=new URLSearchParams(h);history.replaceState(null,"",location.pathname+location.search);
+  if(!p.get("access_token")||!p.get("refresh_token"))return flash("Não foi possível entrar: "+(p.get("error_description")||"erro"));
+  try{const eu=await contasPost("conta/sessao",{},p.get("access_token"));
+    await contaEntrou({access:p.get("access_token"),refresh:p.get("refresh_token"),expira:Number(p.get("expires_at"))||0,email:eu.email,uid:eu.uid})}
+  catch(e){flash("Não foi possível entrar: "+(e.message||e))}
+},0);
 let tNuv=null, nuvOcupada=false, nuvDeNovo=false;
 function agendarNuvem(){NUV.sujo=true;gravarNuv();clearTimeout(tNuv);tNuv=setTimeout(()=>enviarNuvem(),3000)}
 function juntarDados(loc,nuv){
@@ -604,7 +679,7 @@ function aplicarDadosNuvem(d){
   normalizeAll();try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
 }
 async function nuvemFetch(c,caminho,op){
-  const r=await fetch(c.url+caminho,{...op,headers:{Authorization:"Bearer "+c.token,...(op&&op.body?{"Content-Type":"application/json"}:{})}});
+  const r=await fetch(c.url+caminho,{...op,headers:{Authorization:"Bearer "+(c.token||await contaAcesso()),...(op&&op.body?{"Content-Type":"application/json"}:{})}});
   const j=await r.json().catch(()=>({}));
   if(r.status===401)throw new Error("senha recusada pelo servidor");
   return{r,j};
@@ -651,7 +726,7 @@ async function puxarNuvem(){
 window.sincronizarAgora=async()=>{flash("Sincronizando…");if(NUV.sujo)await enviarNuvem();else await puxarNuvem();
   flash(NUV.erro?"Não consegui: "+NUV.erro:"Nuvem em dia ✓");render()};
 function statusNuvem(){
-  if(!nuvemCfg())return`<div class="aviso">${ic("alert",20)}<span>Nuvem desligada: falta a senha do servidor (tela Saúde > Busca automática).</span></div>`;
+  if(!nuvemCfg())return`<div class="aviso">${ic("alert",20)}<span>Nuvem desligada: entre com a conta (botão Conta, abaixo) ou informe a senha do servidor (tela Saúde > Busca automática).</span></div>`;
   const q=NUV.gravadoEm?`${brDate(isoD(Date.parse(NUV.gravadoEm)))} ${new Date(NUV.gravadoEm).toTimeString().slice(0,5)}`:"ainda não";
   return NUV.erro?`<div class="aviso">${ic("alert",20)}<span>Nuvem com erro: ${esc(NUV.erro)}. Os dados seguem salvos aqui e sobem quando a conexão voltar.</span></div>`
     :`<div class="sub" style="margin-top:12px">${NUV.sujo?"Enviando mudanças para a nuvem…":`Tudo salvo na nuvem · última gravação ${q} (versão ${NUV.versao||"-"})`}</div>`;
@@ -2029,6 +2104,7 @@ function vBkp(){
       :`<div class="sub" style="margin-top:12px">Último backup exportado em ${quando} (há ${dias} dia${dias===1?"":"s"}).</div>`}
     ${statusNuvem()}${diagTela()}
     <button class="btn-g btn-w" style="margin-top:10px" onclick="sincronizarAgora()">Sincronizar agora</button>
+    <button class="btn-g btn-w" style="margin-top:10px" onclick="abrirConta()">${CONTA&&CONTA.refresh?"Conta: "+esc(CONTA.email||"conectada"):"Conta: entrar"}</button>
   </div>
   <div class="card">
     <div class="acao"><span class="ic">${ic("down",20)}</span><div class="tx"><b>Exportar backup</b><small>Arquivo .json com sessões, medidas, plano e registro de uso. Guarde no iCloud Drive.</small></div></div>
@@ -2601,8 +2677,8 @@ function vSaude(){
   <span class="secl">Dados</span>
   <div class="card" style="padding:2px 16px">
     <button class="lrow" onclick="configurarSaude()"><span class="ic">${ic("rep",20)}</span>
-      <span class="tx"><b>Busca automática do iPhone</b><small>${SAUCFG.url&&SAUCFG.token?"Ligada · o app busca sozinho ao abrir":"Desligada · precisa do Atalho e do servidor"}</small></span>${ic("chevR",18)}</button>
-    ${SAUCFG.url&&SAUCFG.token?`<button class="lrow" onclick="buscarSaudeAgora()"><span class="ic">${ic("down",20)}</span>
+      <span class="tx"><b>Busca automática do iPhone</b><small>${SAUCFG.url&&(SAUCFG.token||contaLigada())?"Ligada · o app busca sozinho ao abrir":"Desligada · precisa do Atalho e do servidor"}</small></span>${ic("chevR",18)}</button>
+    ${SAUCFG.url&&(SAUCFG.token||contaLigada())?`<button class="lrow" onclick="buscarSaudeAgora()"><span class="ic">${ic("down",20)}</span>
       <span class="tx"><b>Buscar agora</b><small>Traz o que o Atalho enviou desde a última vez</small></span>${ic("chevR",18)}</button>`:""}
     <button class="lrow" onclick="document.getElementById('fileSaude').click()"><span class="ic">${ic("upl",20)}</span>
       <span class="tx"><b>Atualizar com um arquivo novo</b><small>Exporte de novo no Saúde e escolha o exportar.zip</small></span>${ic("chevR",18)}</button>
@@ -2645,12 +2721,12 @@ if(!SAUCFG.url)SAUCFG.url="https://treino.lucas-comarela.workers.dev";
 const gravarCfgSaude=()=>{try{localStorage.setItem(SAUDE_CFG_KEY,JSON.stringify(SAUCFG))}catch(e){}};
 let buscandoSaude=false;
 async function buscarSaude(forcar){
-  if(!SAUCFG.url||!SAUCFG.token||buscandoSaude)return null;
+  if(!SAUCFG.url||!(SAUCFG.token||contaLigada())||buscandoSaude)return null;
   if(!forcar&&SAUCFG.ultimaBusca&&Date.now()-SAUCFG.ultimaBusca<3*60000)return null;
   buscandoSaude=true;
   try{
     const desde=SAUCFG.ultimaBusca?isoD(Date.now()-10*DAY):"2000-01-01";
-    const r=await fetch(SAUCFG.url.replace(/\/+$/,"")+"/saude?desde="+desde,{headers:{Authorization:"Bearer "+SAUCFG.token}});
+    const r=await fetch(SAUCFG.url.replace(/\/+$/,"")+"/saude?desde="+desde,{headers:{Authorization:"Bearer "+(SAUCFG.token||await contaAcesso())}});
     if(r.status===401)throw new Error("senha recusada pelo servidor");
     if(!r.ok)throw new Error("servidor respondeu "+r.status);
     const j=await r.json(), am=j.amostras||[];
@@ -2690,7 +2766,7 @@ window.configurarSaude=()=>openModal(`<h2>Busca automática</h2>
 function buscaSilenciosaSaude(){buscarSaude(false).then(r=>{if(r&&r.amostras&&(TAB==="saude"||TAB==="inicio"))render()}).catch(()=>{})}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")buscaSilenciosaSaude()});
 function statusBuscaSaude(){
-  if(!SAUCFG.url||!SAUCFG.token)return "";
+  if(!SAUCFG.url||!(SAUCFG.token||contaLigada()))return "";
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";

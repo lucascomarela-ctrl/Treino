@@ -1,5 +1,11 @@
 # Changelog
 
+## 05/12/2026 · Conta única (a mesma conta do Jardim Digital)
+- Tela Backup ganhou o botão "Conta": entrar com e-mail e senha ou com Google (o botão do Google aparece quando o provedor estiver ligado no Supabase do Jardim). Com a conta ligada, o aparelho acessa a nuvem e a busca do Saúde sem a senha do servidor.
+- Ligar a conta: entrar com ela uma vez num aparelho que já tem a senha do servidor (o app faz isso sozinho). Em aparelho novo, basta entrar com a conta já ligada.
+- Worker: aceita a sessão da conta (conferida na função `ia` do Jardim, rota `conta/sessao`) além da senha; rotas `POST /conta/vincular` e `GET /conta`; tabela `contas` no D1 (até 3 contas). O Atalho do iPhone continua com a senha.
+- Aplicado na cópia de testes e no oficial; quem usa só a senha não percebe diferença.
+
 ## 05/12/2026 · Marca "Brasa refinada" (em teste em /Treino/teste-saude/)
 - Escolhida pelo Lucas entre 3 direções (proposta no artifact "Marca do Treino"). Base: Pulso e halter, nome Treino, frase "Mais forte que ontem.".
 - Ícone redesenhado: traço mais grosso, um pico alto, anilhas maiores, brilho brasa no fundo. Só em `app/teste-saude/icones/` por enquanto; o oficial segue com `app/icones/`.
