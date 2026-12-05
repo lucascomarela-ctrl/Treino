@@ -1,5 +1,12 @@
 # Changelog
 
+## 05/12/2026 · Marca "Brasa refinada" (em teste em /Treino/teste-saude/)
+- Escolhida pelo Lucas entre 3 direções (proposta no artifact "Marca do Treino"). Base: Pulso e halter, nome Treino, frase "Mais forte que ontem.".
+- Ícone redesenhado: traço mais grosso, um pico alto, anilhas maiores, brilho brasa no fundo. Só em `app/teste-saude/icones/` por enquanto; o oficial segue com `app/icones/`.
+- Tela de abertura (ícone + TREINO + frase, some em 0,7 s), logo pequena no topo do Início, saudação "Bom treino, Lucas".
+- Paleta: Grafite #0E0F0D, Brasa #FF8A3D, Osso #F3F1EA, Recorde #F2C14E, Evolução #5FD08A. Barlow Semi Condensed para marca, títulos e números.
+- Ao levar para o oficial: copiar os ícones para `app/icones/` e preservar o head do `app/index.html`. No iPhone o ícone novo exige remover e adicionar o atalho (e colar a senha do servidor de novo).
+
 ## 05/12/2026 · Logo do app (Pulso e halter)
 - Escolhida pelo Lucas entre 3 opções: linha de batimento com anilhas nas pontas (treino + Apple Saúde), fundo grafite e laranja Brasa.
 - `app/icones/` (SVG, 32, 192, 512 e `apple-touch-icon` 180) + `app/manifest.webmanifest`. Só linhas novas no `<head>`, o resto do app não mudou.

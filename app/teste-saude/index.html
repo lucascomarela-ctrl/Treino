@@ -7,11 +7,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Treino · Lucas</title>
 <meta name="theme-color" content="#0E0F0D">
-<link rel="icon" type="image/svg+xml" href="../icones/icone.svg">
-<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="icones/icone.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icones/icone-32.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* ===================== sistema visual "Brasa" =====================
    Grafite quente, pensado para OLED e para ler de relance entre séries.
@@ -389,9 +390,19 @@ body.prog #app{padding-top:14px}
 .sdt{display:block;font-size:12px;color:var(--faint);margin-top:1px}
 .swatch{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:12.5px;color:var(--dim)}
 .swatch b{font-family:var(--fd);font-weight:600;color:var(--tx2)}
+/* marca Brasa refinada (05/12/2026): tela de abertura e logo no Início */
+.marca{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.marca img{width:34px;height:34px;border-radius:9px;flex:none;box-shadow:0 0 0 1px var(--line)}
+#abertura{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .35s}
+#abertura img{width:112px;height:112px;border-radius:26px;box-shadow:0 30px 70px -24px rgba(255,138,61,.5)}
+#abertura b{font-family:var(--fd);font-weight:800;font-size:36px;letter-spacing:.04em;line-height:1}
+#abertura span{color:var(--dim);font-size:14px}
+#abertura.sai{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#abertura{transition:none}}
 </style>
 </head>
 <body>
+<div id="abertura" aria-hidden="true"><img src="icones/icone.svg" alt=""><b>TREINO</b><span>Mais forte que ontem.</span></div>
 <div id="shell">
   <div id="progtop"></div>
   <div class="wrap" id="app"></div>
@@ -2099,7 +2110,7 @@ function vInicio(){
   const dias=[...new Set(DB.sessions.map(s=>s.data))].filter(d=>d<=hoje).sort();
   let seq=0;
   if(dias.length&&(tH-ts(dias[dias.length-1]))/DAY<=3){seq=1;for(let i=dias.length-1;i>0;i--){if((ts(dias[i])-ts(dias[i-1]))/DAY<=3)seq++;else break}}
-  let h=`<span class="over">${diaLongo(hoje)}</span><h1 style="margin-top:4px">Olá, Lucas</h1>
+  let h=`<div class="marca"><span class="over">${diaLongo(hoje)}</span><img src="icones/icone.svg" alt="Treino"></div><h1 style="margin-top:4px">Bom treino, Lucas</h1>
   <div class="card"><div class="ch" style="align-items:center"><b style="font-size:13.5px;color:var(--tx2)">Esta semana · ${nSem} treino${nSem===1?"":"s"}</b>
     ${seq>1?`<span class="tag" style="display:inline-flex;align-items:center;gap:5px;color:var(--dim)"><span style="color:var(--acc)">${ic("flame",14,2.2)}</span>sequência de ${seq}</span>`:""}</div>
     <div class="hweek">${semana.map(d=>`<div><span class="${d.hoje?"on":""}">${d.lb}</span><i class="hday${d.s?" ok":""}${d.hoje?" hoje":""}${d.fut?" fut":""}" style="--c:${d.s?corTreino(d.s.exercicios):"var(--acc)"}">${d.s?esc(letraTreino(d.s.treinoNome)):""}</i></div>`).join("")}</div></div>`;
@@ -2755,6 +2766,8 @@ if(!UI_REC)TAB=RASC_REC?"treino":"inicio";
 USO.aberturas++;registrarUso("app_aberto",{aba:TAB,retomou:UI_REC,rascunho:RASC_REC});
 window.render=render;window.UI=UI;window.importFile=importFile;window.enviarParaClaude=enviarParaClaude;window.download=download;window.exportPayload=exportPayload;window.todayISO=todayISO;window.normNome=normNome;window.closeModal=closeModal;window.esc=esc;
 render();
+/* tela de abertura da marca: some logo depois que o app desenhou */
+setTimeout(()=>{const a=document.getElementById("abertura");if(a){a.classList.add("sai");setTimeout(()=>a.remove(),400)}},700);
 setTimeout(buscaSilenciosaSaude,800);
 setTimeout(puxarNuvem,300);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")puxarNuvem();else if(NUV.sujo)enviarNuvem()});

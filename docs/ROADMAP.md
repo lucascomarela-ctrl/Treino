@@ -7,6 +7,7 @@
 - [ ] Conferir no iPhone que o app abre igual e o histórico está lá.
 
 ## Depois — aos poucos, um ajuste por vez (a pedido)
+- [ ] Marca "Brasa refinada": aprovar no teste e levar ao oficial (ícone novo exige reinstalar o atalho).
 - Publicar o Worker e ligar o Apple Saúde (Atalho diário).
 - Leitura de laudo de bioimpedância por foto.
 - Peças do `rascunho-v2/` que fizerem sentido.
