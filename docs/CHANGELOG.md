@@ -1,5 +1,10 @@
 # Changelog
 
+## 05/12/2026 · Gnosys publicado no oficial
+- Aprovado pelo Lucas ("vamos"). Logo revisada: estrela 20% menor, com margem de respiro para a borda arredondada do iPhone, setas e anilha mais grossas.
+- `app/index.html` = teste (com o link do manifest), `app/icones/` com a logo nova, manifest `name`/`short_name` = Gnosys.
+- No iPhone: apagar o atalho antigo, adicionar de novo pelo Safari e colar a senha do servidor uma vez.
+
 ## 05/12/2026 · Nome Gnosys (em teste em /Treino/teste-saude/)
 - Lucas escolheu o nome **Gnosys** (tema Magia do Caos). Ícone: Estrela do Caos com uma anilha no centro, setas em brasa, fundo grafite.
 - Teste: `<title>` e `apple-mobile-web-app-title` = Gnosys, abertura "GNOSYS · Treino é ritual.", ícones em `app/teste-saude/icones/`.

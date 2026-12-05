@@ -7,7 +7,7 @@
 - [ ] Conferir no iPhone que o app abre igual e o histórico está lá.
 
 ## Depois — aos poucos, um ajuste por vez (a pedido)
-- [ ] Marca Gnosys (nome + Estrela do Caos com anilha): aprovar no teste e levar ao oficial (ícone e nome exigem reinstalar o atalho uma vez).
+- [x] Marca Gnosys (nome + Estrela do Caos com anilha): aprovar no teste e levar ao oficial (ícone e nome exigem reinstalar o atalho uma vez).
 - Publicar o Worker e ligar o Apple Saúde (Atalho diário).
 - Leitura de laudo de bioimpedância por foto.
 - Peças do `rascunho-v2/` que fizerem sentido.
