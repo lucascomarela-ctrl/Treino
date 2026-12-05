@@ -2834,7 +2834,7 @@ function sincronizarViewport(){
      que a tela, e a barra de abas sobe deixando uma faixa preta no rodapé. Sem teclado, o #shell passa a ter
      a altura da tela inteira; com teclado, volta ao normal (CSS). */
   const sh=elShell();
-  if(sh&&navigator.standalone){
+  if(sh&&(navigator.standalone||matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches)){
     const alto=window.innerWidth>window.innerHeight?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
     const de=document.documentElement,bd=document.body;
     if(!comTeclado&&alto>window.innerHeight+20){for(const e of [de,bd,sh]){e.style.bottom="auto";e.style.height=alto+"px"}}
