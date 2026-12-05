@@ -131,3 +131,8 @@ O backup não foi para o repositório (é público).
 ## 05/12/2026 (05/12i)
 - Saúde: botão "Média móvel" (7 dias nos períodos curtos, 30 dias em 90 dias e 1 ano) em sono, gasto calórico, passos, FC de repouso e peso.
 - Rodapé: no ícone, html e body também passam a ter a altura da tela inteira.
+
+## 05/12/2026 (05/12k)
+- Backup: cartão "Ligar a nuvem neste aparelho" com botão Colar senha (uma vez só, sem digitar). Linha "Tela:" no topo da aba.
+- Medidas da tela vão para a nuvem junto com o uso (workflow mostra), para resolver o rodapé sem print.
+- Histórico do Saúde (2.654 dias) gravado na nuvem pela carga pendente (versão 19).

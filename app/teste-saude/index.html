@@ -2031,13 +2031,15 @@ window.apagarMed=i=>{
 /* ============================ aba Backup ============================ */
 function vBkp(){
   const dias=USO.ultimoBackup?diasDesde(USO.ultimoBackup):null, quando=USO.ultimoBackup?brDate(isoD(Date.parse(USO.ultimoBackup))):"";
-  return `<h1>Backup</h1><div class="sub">Os dados ficam na nuvem do Treino e numa cópia neste aparelho</div>
+  return `<h1>Backup</h1><div class="sub">Os dados ficam na nuvem do Treino e numa cópia neste aparelho</div>${diagTela()}
+  ${nuvemCfg()?"":`<div class="card" style="border-color:var(--acc)"><div class="acao"><span class="ic">${ic("alert",20)}</span><div class="tx"><b>Ligar a nuvem neste aparelho</b><small>Uma vez só. Copie a senha do servidor (a mesma do Atalho) e toque no botão. Depois disso tudo é salvo na nuvem sozinho.</small></div></div>
+    <button class="btn-p btn-w" style="min-height:50px" onclick="colarSenhaNuvem()">Colar senha e ligar</button></div>`}
   <div class="card">
     <div class="stat3"><div><b>${DB.sessions.length}</b><small>sessões</small></div><div><b>${DB.measures.length}</b><small>medidas</small></div><div><b>${((DB.plan&&DB.plan.treinos)||[]).length}</b><small>treinos no plano</small></div></div>
     ${dias==null?`<div class="aviso">${ic("alert",20)}<span>Nenhum backup exportado por este app ainda. Exporte um para ter uma cópia fora do aparelho.</span></div>`
       :dias>=14?`<div class="aviso">${ic("alert",20)}<span>Último backup exportado há <b>${dias} dias</b>, em ${quando}.</span></div>`
       :`<div class="sub" style="margin-top:12px">Último backup exportado em ${quando} (há ${dias} dia${dias===1?"":"s"}).</div>`}
-    ${statusNuvem()}${diagTela()}
+    ${statusNuvem()}
     <button class="btn-g btn-w" style="margin-top:10px" onclick="sincronizarAgora()">Sincronizar agora</button>
   </div>
   <div class="card">
@@ -2687,6 +2689,13 @@ window.buscarSaudeAgora=async()=>{
   try{const r=await buscarSaude(true);flash(r&&r.amostras?`Saúde atualizado ✓ (${r.amostras} registros)`:"Nada novo no servidor ainda");render()}
   catch(e){flash("Não consegui buscar: "+(e.message||e))}
 };
+/* liga a nuvem colando a senha da área de transferência (05/12/2026) */
+window.colarSenhaNuvem=async()=>{
+  let s="";try{s=(await navigator.clipboard.readText()||"").trim()}catch(e){}
+  if(!/^\S{16,}$/.test(s)){flash("Não achei a senha copiada. Copie a senha e tente de novo.");return}
+  SAUCFG.url=SAUCFG.url||"https://treino.lucas-comarela.workers.dev";SAUCFG.token=s;SAUCFG.ultimaBusca=null;gravarCfgSaude();
+  flash("Nuvem ligada ✓ Sincronizando…");render();buscarSaudeAgora();setTimeout(async()=>{await puxarNuvem();render()},800);
+};
 window.configurarSaude=()=>openModal(`<h2>Busca automática</h2>
   <div class="sub" style="line-height:1.5">O Atalho do iPhone envia os dados do Saúde para o servidor do Treino, e o app busca de lá sozinho sempre que você abre.</div>
   <label class="sub" style="display:block;margin-top:12px">Endereço do servidor</label>
@@ -2704,7 +2713,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12j`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12k`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
@@ -2822,6 +2831,11 @@ function sincronizarViewport(){
   }
 }
 window.sincronizarViewport=sincronizarViewport;
+/* 05/12/2026: registra as medidas da tela no uso (vai para a nuvem) para investigar a faixa do rodapé sem precisar de print */
+setTimeout(()=>{try{const vv=window.visualViewport,sh=elShell(),nv=document.querySelector(".nav");
+  USO.tela={iw:innerWidth,ih:innerHeight,vv:vv?Math.round(vv.height):null,sw:screen.width,shh:screen.height,shell:sh?Math.round(sh.getBoundingClientRect().height):null,
+    nav:nv?Math.round(nv.getBoundingClientRect().bottom):null,html:Math.round(document.documentElement.getBoundingClientRect().height),st:!!navigator.standalone,
+    dm:matchMedia("(display-mode: standalone)").matches,ios:(navigator.userAgent.match(/OS (\d+[_\d]*)/)||[])[1]||"",em:new Date().toISOString()};gravarUso()}catch(e){}},2500);
 /* teclado fechado e nenhum campo ativo: se a pagina ficou deslocada, volta ao zero */
 function conferirViewport(){
   sincronizarViewport();
