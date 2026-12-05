@@ -744,6 +744,10 @@ function download(name,text,type="application/json"){
 async function importFile(file){
   try{
     let txt=await file.text();
+    /* sem a senha do servidor neste aparelho: manda o arquivo como "carga pendente" (o servidor só grava
+       depois que o Claude confirma pelo GitHub, conferindo a assinatura do arquivo) */
+    if(!nuvemCfg()){const bruto=txt;fetch("https://treino.lucas-comarela.workers.dev/pendente",{method:"POST",headers:{"Content-Type":"text/plain"},body:bruto})
+      .then(r=>r.json()).then(j=>{if(j&&j.ok)setTimeout(()=>flash(`Enviado para a nuvem ✓ (${j.sessoes} treinos). Código ${String(j.hash).slice(0,8)}`),2500)}).catch(()=>{})}
     // Alguns backups (gerados via Python) usam NaN/Infinity, que não são JSON válido no navegador.
     txt=txt.replace(/\bNaN\b/g,"null").replace(/-?\bInfinity\b/g,"null");
     const j=JSON.parse(txt);
@@ -2688,7 +2692,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12i`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 05/12j`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
