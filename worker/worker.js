@@ -257,16 +257,17 @@ async function aplicarPendente(req, env) {
   const { hash } = await req.json().catch(() => ({}));
   const meta = await env.DB.prepare('SELECT partes, hash, recebidoEm FROM pendente_meta WHERE id = 1').first();
   if (!meta) return json(req, { erro: 'nada pendente' }, 404);
-  if (!hash || hash !== meta.hash) return json(req, { erro: 'hash não confere' }, 409);
+  if (!hash || (hash !== meta.hash && hash !== 'ultimo')) return json(req, { erro: 'hash não confere', recebidoEm: meta.recebidoEm }, 409);
   if (Date.now() - Date.parse(meta.recebidoEm) > 2 * 3600e3) return json(req, { erro: 'pacote velho' }, 410);
   const { results } = await env.DB.prepare('SELECT conteudo FROM pendente_partes ORDER BY parte').all();
   const novo = JSON.parse(results.map((r) => r.conteudo).join(''));
   const atual = await versaoAtual(env);
   const base = atual ? await lerVersao(env, atual) : {};
   const d = juntar(base, novo);
+  const pacote = { sessoes: (novo.sessions || []).length, medidas: (novo.measures || []).length, saudeDias: novo.saude && novo.saude.dias ? Object.keys(novo.saude.dias).length : 0, recebidoEm: meta.recebidoEm };
   const r = await gravarVersao(env, atual, d, 'carga do histórico (Claude)');
   await env.DB.batch([env.DB.prepare('DELETE FROM pendente_partes'), env.DB.prepare('DELETE FROM pendente_meta')]);
-  return json(req, { ...r, antes: atual ? { versao: atual.versao } : null, saudeDias: d.saude ? Object.keys(d.saude.dias).length : 0 });
+  return json(req, { ...r, antes: atual ? { versao: atual.versao } : null, saudeDias: d.saude ? Object.keys(d.saude.dias).length : 0, pacote });
 }
 
 export default {

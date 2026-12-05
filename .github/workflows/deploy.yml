@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       aplicar_hash:
-        description: "SHA-256 da carga pendente para juntar na nuvem (vazio = só publicar)"
+        description: "SHA-256 da carga pendente (ou ultimo) para juntar na nuvem (vazio = só publicar)"
         required: false
         default: ""
 
@@ -76,4 +76,4 @@ jobs:
         run: |
           U=https://treino.lucas-comarela.workers.dev
           curl -s -X POST -H "Authorization: Bearer $TOKEN_SAUDE" -H "Content-Type: application/json" -d "{\"hash\":\"$HASH\"}" $U/pendente/aplicar \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log(JSON.stringify({ok:j.ok,erro:j.erro,versao:j.versao,antes:j.antes,resumo:j.resumo,saudeDias:j.saudeDias}));if(!j.ok)process.exit(1)})'
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log(JSON.stringify({ok:j.ok,erro:j.erro,versao:j.versao,antes:j.antes,resumo:j.resumo,saudeDias:j.saudeDias,pacote:j.pacote,recebidoEm:j.recebidoEm}));if(!j.ok)process.exit(1)})'
