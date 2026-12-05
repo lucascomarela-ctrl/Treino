@@ -86,7 +86,9 @@ async function receberSaude(req, env) {
     'ON CONFLICT(id) DO UPDATE SET fim = excluded.fim, valor = excluded.valor, extra = excluded.extra, recebidoEm = excluded.recebidoEm'
   );
   for (let i = 0; i < linhas.length; i += 50) await env.DB.batch(linhas.slice(i, i + 50).map((l) => stmt.bind(...l)));
-  return json(req, { ok: true, gravados: linhas.length, porTipo: contagem });
+  const exemplo = {};
+  for (const l of linhas) if (!exemplo[l[1]]) exemplo[l[1]] = { inicio: l[2], fim: l[3], valor: l[4], fonte: l[5] };
+  return json(req, { ok: true, gravados: linhas.length, porTipo: contagem, exemplo });
 }
 // O app pede as amostras dos dias a partir de `desde` (AAAA-MM-DD). Também pede token: é dado de saúde.
 async function enviarSaude(req, env, url) {
