@@ -2572,7 +2572,7 @@ window.configurarSaude=()=>openModal(`<h2>Busca automática</h2>
   <input id="cfgTok" type="text" oninput="window.__cfgT=this.value" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(SAUCFG.token||"")}">`,
   [{label:"Cancelar",cls:"btn-g",esc:true},{label:"Salvar e buscar",cls:"btn-p",fn:()=>{
     SAUCFG.url=String(window.__cfgU??SAUCFG.url??"").trim();SAUCFG.token=String(window.__cfgT??SAUCFG.token??"").trim();window.__cfgU=window.__cfgT=undefined;
-    SAUCFG.ultimaBusca=null;gravarCfgSaude();buscarSaudeAgora()}}]);
+    SAUCFG.ultimaBusca=null;gravarCfgSaude();buscarSaudeAgora();setTimeout(puxarNuvem,1500)}}]);
 /* ao abrir o app e ao voltar para ele: busca em silêncio (no máximo a cada 15 min) */
 function buscaSilenciosaSaude(){buscarSaude(false).then(r=>{if(r&&r.amostras&&(TAB==="saude"||TAB==="inicio"))render()}).catch(()=>{})}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")buscaSilenciosaSaude()});
