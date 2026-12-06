@@ -302,6 +302,17 @@ body.prog #app{padding-top:14px}
 .sess .vt{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .sess .vt b{font-family:var(--fd);font-size:17px;font-weight:700}
 .sdet{padding:0 0 12px}
+.evr{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.evr.on td{background:var(--card2)}
+.evd td{padding:0!important;border:0}
+.evd .sdet{padding:10px 0 14px}
+.evt{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+.evt b{font-family:var(--fd);font-size:17px;color:var(--tx)}
+.evt small{font-size:12.5px;color:var(--dim)}
+.exr.evg{border-left:3px solid var(--c);padding-left:9px;margin-left:-12px}
+.exr.evg span{color:var(--tx)}
+.exr:not(.evg) b{color:var(--tx2)}
+.exr span em{font-style:normal;font-family:var(--fd);color:var(--dim)}
 .exl{background:var(--card2);border-radius:14px;padding:4px 12px}
 .exr{display:flex;flex-direction:column;gap:1px;padding:8px 0;border-bottom:1px solid var(--line)}
 .exr:last-child{border-bottom:none}
@@ -1792,6 +1803,27 @@ function vHist(){
   return h;
 }
 window.abrirSess=k=>{UI.openSess=UI.openSess===k?null:k;render()};
+/* Evolução, "Últimos treinos": tocar numa linha abre o treino logo abaixo, com
+   todos os exercícios e séries; os do grupamento (ou exercício) filtrado ficam
+   destacados na cor do grupo. "Abrir no Histórico" leva à sessão completa.   */
+window.abrirEvSess=k=>{UI.evSess=UI.evSess===k?null:k;render()};
+window.irHistSess=k=>{UI.openSess=k;UI.histF=null;
+  const pos=[...DB.sessions].sort((a,b)=>b.data.localeCompare(a.data)).findIndex(s=>sessKey(s)===k);if(pos>=UI.qtdHist)UI.qtdHist=pos+1;TAB="hist";render();
+  setTimeout(()=>{const el=document.querySelector(`.sess[data-k="${CSS.escape(k)}"]`);if(el)el.scrollIntoView({block:"start"})},30)};
+function evDetalhe(s,g,exSel){
+  const k=sessKey(s),d=new Date(ts(s.data));
+  const efet=(s.exercicios||[]).reduce((a,ex)=>a+(ex.sets||[]).filter(x=>!x.warm).length,0);
+  const lista=(s.exercicios||[]).map(ex=>{
+    const doGrupo=grupoDe(ex.nome)===g&&(!exSel||familiaDe(ex.nome)===exSel);
+    const vol=(ex.sets||[]).reduce((b,x)=>x.warm?b:b+kgDe(ex.nome,x.carga)*repsVol(ex.nome,x.reps),0);
+    return `<div class="exr${doGrupo?" evg":""}" style="--c:${COR_G[grupoDe(ex.nome)]||"var(--faint)"}"><span>${esc(ex.nome)}${vol>0?` · <em>${fmtT(vol)}</em>`:""}</span><b>${esc((ex.sets||[]).map(x=>`${x.warm?"AQ ":""}${fmtSet(ex.nome,x)}`).join(" · "))}</b></div>`}).join("");
+  return `<tr class="evd"><td colspan="4"><div class="sdet">
+    <div class="evt"><b>${esc(tituloTreino(s.treinoNome))}</b><small>${DIAS_S[d.getDay()]}, ${brDate(s.data)}${s.academia?` · ${esc(s.academia)}`:""} · ${fmtT(tonelagemSessao(s))} no total</small></div>
+    <div class="exl">${lista||`<div class="sub">Sem exercícios.</div>`}</div>
+    ${s.obs?`<div class="sub" style="font-style:italic;margin-top:8px">"${esc(s.obs)}"</div>`:""}
+    <div class="sfoot"><small>${efet} séries efetivas · aquecimento fora da conta</small>
+      <button class="btn-g btn-sm" data-k="${esc(k)}" onclick="event.stopPropagation();irHistSess(this.dataset.k)">Abrir no Histórico</button></div></div></td></tr>`;
+}
 /* apagar pede confirmação. O registro é localizado pela posição no DB
    (não pelo id), então funciona também em sessões importadas sem id. */
 window.apagarSess=i=>{
@@ -1921,7 +1953,7 @@ function vDash(){
       if(grupoDe(ex.nome)!==g)return a;
       if(UI.exSel&&familiaDe(ex.nome)!==UI.exSel)return a;
       return a+(ex.sets||[]).reduce((b,x)=>x.warm?b:b+kgDe(ex.nome,x.carga)*repsVol(ex.nome,x.reps),0)},0);
-    const pts=S.map(s=>({t:ts(s.data),data:s.data,nome:s.treinoNome,v:volSess(s),cor:corTreino(s.exercicios),let:letraTreino(s.treinoNome)})).filter(p=>p.v>0);
+    const pts=S.map(s=>({t:ts(s.data),data:s.data,nome:s.treinoNome,v:volSess(s),cor:corTreino(s.exercicios),let:letraTreino(s.treinoNome),s})).filter(p=>p.v>0);
     /* média móvel: média das sessões dos últimos 30 dias, inclusive a atual */
     const mm=pts.map((p,i)=>{const w=pts.filter(q=>q.t>p.t-JAN*DAY&&q.t<=p.t);return w.reduce((a,q)=>a+q.v,0)/w.length});
     /* comparativos: último treino vs anterior; média 30d vs 30d anteriores */
@@ -1984,7 +2016,8 @@ function vDash(){
         h+=`<div class="card"><div class="ch"><b class="ct">Últimos treinos</b><span class="tag">${esc(UI.exSel?rotDe(UI.exSel):g)}</span></div>
           <table><tr><th>Data</th><th>Treino</th><th style="text-align:right">Volume</th><th style="text-align:right">Δ</th></tr>
           ${ultimos.map((p,i)=>{const idx=pts.indexOf(p),a=pts[idx-1];const d=a?(p.v-a.v)/a.v*100:null;
-            return `<tr><td class="d" style="font-size:15px">${brDate(p.data).slice(0,5)}</td><td><span class="tl xs" style="--c:${p.cor}">${esc(p.let)}</span></td><td class="d" style="text-align:right;font-size:15px;font-weight:600">${fmtT(p.v)}</td><td class="d" style="text-align:right;font-size:14px;font-weight:600">${pctTxt(d)}</td></tr>`}).join("")}
+            const k=sessKey(p.s),ab=UI.evSess===k;
+            return `<tr class="evr${ab?" on":""}" data-k="${esc(k)}" onclick="abrirEvSess(this.dataset.k)"><td class="d" style="font-size:15px">${brDate(p.data).slice(0,5)}</td><td><span class="tl xs" style="--c:${p.cor}">${esc(p.let)}</span></td><td class="d" style="text-align:right;font-size:15px;font-weight:600">${fmtT(p.v)}</td><td class="d" style="text-align:right;font-size:14px;font-weight:600">${pctTxt(d)}</td></tr>`+(ab?evDetalhe(p.s,g,UI.exSel):"")}).join("")}
           </table></div>`;
       }
       /* comparativo entre grupos: atual vs período anterior (toque seleciona) */

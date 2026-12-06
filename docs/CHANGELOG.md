@@ -4,6 +4,7 @@
 - As fileiras de chips da Evolução (grupamentos e exercícios) guardam a rolagem lateral: tocar num chip não faz a fileira voltar ao começo.
 - Todos os gráficos de linha e barras (volume, média móvel, carga máx, e1RM, tonelagem, frequência, peso, gordura e os do Saúde) mostram data e valores ao encostar ou arrastar o dedo. Tocar fora esconde.
 - Rótulos do eixo X não se sobrepõem mais no fim (era o "02/1202/12").
+- "Últimos treinos": tocar numa linha abre o treino logo abaixo (exercícios, séries e volume de cada um), com os do grupo filtrado destacados na cor do grupo. Botão "Abrir no Histórico" leva à sessão completa.
 
 ## 05/12/2026 · Conta única (a mesma conta do Jardim Digital)
 - Tela Backup ganhou o botão "Conta": entrar com e-mail e senha ou com Google (o botão do Google aparece quando o provedor estiver ligado no Supabase do Jardim). Com a conta ligada, o aparelho acessa a nuvem e a busca do Saúde sem a senha do servidor.
