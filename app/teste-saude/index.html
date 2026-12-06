@@ -354,6 +354,15 @@ body.prog #app{padding-top:14px}
 .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--dim);margin-top:6px}
 .lg span{display:inline-flex;align-items:center;gap:6px}
 .lg i{width:14px;height:3px;border-radius:2px}
+/* toque nos gráficos: linha vertical + caixinha com data e valores */
+.chw{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.chl{position:absolute;width:1.5px;margin-left:-.75px;background:var(--tx);opacity:.55;pointer-events:none;display:none}
+.chb{position:absolute;display:none;pointer-events:none;z-index:3;background:var(--card2);border:1px solid var(--line2,var(--line));border-radius:10px;padding:6px 10px;font-size:13px;line-height:1.45;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.chb b{display:block;color:var(--dim);font-weight:600}
+.chb span{display:flex;align-items:center;gap:6px;color:var(--dim)}
+.chb span i{width:8px;height:8px;border-radius:99px;flex:none}
+.chb em{font-style:normal;font-family:var(--fd);font-weight:700;font-size:15px;color:var(--tx);margin-left:auto;padding-left:6px}
+.chw.tipon .chl,.chw.tipon .chb{display:block}
 
 /* ---------- Medidas e Backup ---------- */
 .mrec{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
@@ -940,14 +949,25 @@ function scaleY(min,max,{zero=false,n=4}={}){
 }
 /* xTime:true -> xs são timestamps e as séries usam [timestamp, y]:
    os intervalos sem treino aparecem como intervalo de verdade no eixo. */
-function chart({w=400,h=190,pad={l:38,r:10,t:10,b:20},xs,series=[],bars=null,xLabels=null,yFmt=v=>Math.round(v),xTime=false}){
+function chart({w=400,h=190,pad={l:38,r:10,t:10,b:20},xs,series=[],bars=null,xLabels=null,yFmt=v=>Math.round(v),xTime=false,tipFmt=null,tipX=null}){
   const all=[...series.flatMap(s=>s.pts.map(p=>p[1])),...(bars?bars.vals:[])].filter(v=>v!=null&&isFinite(v));
   if(!all.length)return `<div class="sub">Sem dados no período.</div>`;
   const {lo:ymin,hi:ymax,ticks}=scaleY(Math.min(...all),Math.max(...all),{zero:!!bars});
   const xmin=xTime?Math.min(...xs):0, xmax=xTime?Math.max(...xs):Math.max(1,xs.length-1);
   const X=v=>pad.l+(xmax===xmin?0:((v-xmin)/(xmax-xmin))*(w-pad.l-pad.r));
   const Y=v=>pad.t+(1-(v-ymin)/(ymax-ymin))*(h-pad.t-pad.b);
-  let out=`<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block">`;
+  /* dados do toque: um ponto por posição X, com data e valores de cada série */
+  const tf=tipFmt||yFmt, grp=new Map();
+  const add=(xv,cor,nome,v)=>{if(v==null||!isFinite(v))return;const px=+X(xv).toFixed(1);
+    let g=grp.get(px);if(!g){g={x:px,xv,r:[]};grp.set(px,g)}g.r.push([cor,nome||"",String(tf(v))])};
+  if(bars)bars.vals.forEach((v,i)=>add(i,bars.colors?bars.colors[i]:bars.color||"var(--amber)",bars.nome,v));
+  for(const s of series)for(const p of s.pts)add(p[0],s.color,s.nome,p[1]);
+  const rotX=xv=>{const i=xTime?xs.indexOf(xv):xv;if(tipX&&tipX[i]!=null)return tipX[i];
+    if(xTime){const d=new Date(xv);return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getFullYear()).slice(2)}`}
+    const raw=String(xs[i]??"");if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return brDate(raw);
+    if(/^\d{4}-\d{2}$/.test(raw))return raw.slice(5)+"/"+raw.slice(2,4);return (xLabels&&xLabels[i])||raw};
+  const tip={w,t:pad.t,b:h-pad.b,p:[...grp.values()].sort((a,b)=>a.x-b.x).map(g=>[g.x,String(rotX(g.xv)),g.r])};
+  let out=`<div class="chw" data-tip="${esc(JSON.stringify(tip))}"><svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block">`;
   for(const v of ticks){const y=Y(v);
     out+=`<line x1="${pad.l}" x2="${w-pad.r}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
     out+=`<text x="${pad.l-5}" y="${y+4}" text-anchor="end" fill="var(--faint)" font-size="11.5">${esc(yFmt(v))}</text>`;}
@@ -969,10 +989,10 @@ function chart({w=400,h=190,pad={l:38,r:10,t:10,b:20},xs,series=[],bars=null,xLa
     for(let i=0;i<=n;i++){const v=xmin+(i/n)*(xmax-xmin);out+=lab(f(v),X(v),i===0?"start":i===n?"end":"middle")}
   }else{
     const lbls=xLabels||xs, step=Math.max(1,Math.ceil(lbls.length/5));
-    lbls.forEach((lb,i)=>{if(i%step&&i!==lbls.length-1)return;
+    lbls.forEach((lb,i)=>{const ult=lbls.length-1;if(i!==ult&&(i%step||ult-i<step*0.6))return;
       out+=lab(lb,X(i),i===0?"start":i===lbls.length-1?"end":"middle")});
   }
-  return out+"</svg>";
+  return out+"</svg></div>";
 }
 const legend=items=>`<div class="lg">${items.map(([c,l])=>`<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")}</div>`;
 
@@ -1915,7 +1935,7 @@ function vDash(){
 
     h+=secHead("grupo","Grupamento","Volume treino a treino e média móvel de 30 dias");
     if(UI.secs.grupo!==false){
-      h+=`<div class="chips scroll">${gruposComDados.map(x=>
+      h+=`<div class="chips scroll" data-k="grupos">${gruposComDados.map(x=>
         `<button class="chip gchip ${x===g?"on":""}" style="--c:${COR_G[x]}" onclick="UI.gSel='${x}';UI.exSel=null;render()"><i></i>${esc(x)} <small>${fmtT(vg[x])}</small></button>`).join("")}</div>`;
       /* painel do grupo */
       const emT=pts.some(p=>p.v>=1000);
@@ -1928,12 +1948,12 @@ function vDash(){
           <div><div class="mv num">${m1!=null?fmtT(m1):"—"}</div><div class="ml">média móvel ${JAN}d</div><div class="md num">${pctTxt(dMm)} <span class="ctx">vs ${JAN}d antes</span></div></div>
           <div><div class="mv num">${fmtT(pts.reduce((a,p)=>a+p.v,0))}</div><div class="ml">total no período</div><div class="md num">${pctTxt(vgP[g]&&!UI.exSel?(vg[g]-vgP[g])/vgP[g]*100:null)} <span class="ctx">vs per. ant.</span></div></div>
         </div>
-        ${pts.length?chart({xs:xsL,xLabels:xsL,yFmt:yF,bars:{vals:pts.map(p=>p.v),color:COR_G[g]},series:[{pts:mm.map((v,i)=>[i,v]),color:"var(--tx)"}]}):`<div class="sub">Sem treinos desse grupo no período.</div>`}
+        ${pts.length?chart({xs:xsL,xLabels:xsL,yFmt:yF,tipFmt:fmtT,tipX:pts.map(p=>brDate(p.data)),bars:{vals:pts.map(p=>p.v),color:COR_G[g],nome:"volume"},series:[{pts:mm.map((v,i)=>[i,v]),color:"var(--tx)",nome:`média ${JAN}d`}]}):`<div class="sub">Sem treinos desse grupo no período.</div>`}
         ${legend([[COR_G[g],"volume por treino"],["var(--tx)",`média móvel ${JAN} dias`]])}
       </div>`;
       /* chips de exercício (segundo nível) */
       if(fams.length){
-        h+=`<div class="chips scroll" style="margin-top:10px">
+        h+=`<div class="chips scroll" data-k="ex-${esc(g)}" style="margin-top:10px">
           <button class="chip ${UI.exSel?"":"on"}" onclick="UI.exSel=null;render()">Todos</button>
           ${fams.map(k=>`<button class="chip ${k===UI.exSel?"on":""}" onclick="UI.exSel='${esc(k).replace(/'/g,"&#39;")}';render()">${esc(rotDe(k))} <small>${famCnt[k]}×</small></button>`).join("")}
         </div>`;
@@ -1953,9 +1973,9 @@ function vDash(){
         h+=`<div class="card">
           <div class="ch" style="align-items:center"><b class="ct">Força · ${esc(rotDe(UI.exSel))}</b>${dE!=null?dpill(dE,v=>fmt1(v)+" kg",null):""}</div>
           ${nomesFam.length>1?`<div class="sub">agrupa: ${esc(nomesFam.join(" · "))}</div>`:""}
-          ${chart({xTime:true,xs:prog.map(p=>p.t),yFmt:v=>fmt1(v),series:[
-            {pts:prog.map(p=>[p.t,p.c]),color:"var(--blue)",dots:prog.length<40},
-            {pts:prog.map(p=>[p.t,p.e]),color:"var(--tx)",dash:true}]})}
+          ${chart({xTime:true,xs:prog.map(p=>p.t),yFmt:v=>fmt1(v),tipFmt:v=>fmt1(v)+" kg",series:[
+            {pts:prog.map(p=>[p.t,p.c]),color:"var(--blue)",dots:prog.length<40,nome:"carga máx"},
+            {pts:prog.map(p=>[p.t,p.e]),color:"var(--tx)",dash:true,nome:"e1RM"}]})}
           ${legend([["var(--blue)","carga máx (kg)"],["var(--tx)","e1RM estimado (kg)"]])}</div>`;
       }
       /* últimos treinos do grupo, com delta vs o anterior */
@@ -1998,7 +2018,7 @@ function vDash(){
       const emT=Math.max(...vals)>=1000;               /* unidade única no eixo */
       const yF=emT?(v=>fmt1(v/1000)+" t"):(v=>Math.round(v)+" kg");
       h+=`<div class="card"><div class="ch"><b class="ct">Tonelagem semanal</b><span class="tag">média ${fmtT(vals.reduce((a,b)=>a+b,0)/vals.length)}/sem</span></div>
-        ${chart({xs:xsW,xLabels:xsW,yFmt:yF,bars:{vals,color:"var(--blue)"},series:[{pts:mm.map((v,i)=>[i,v]),color:"var(--tx)"}]})}
+        ${chart({xs:xsW,xLabels:xsW,yFmt:yF,tipFmt:fmtT,tipX:xsW.map(x=>"semana de "+x),bars:{vals,color:"var(--blue)",nome:"semana"},series:[{pts:mm.map((v,i)=>[i,v]),color:"var(--tx)",nome:"média 4 sem."}]})}
         ${legend([["var(--blue)","semana"],["var(--tx)","média móvel 4 sem."]])}</div>`;
     }
     const fm=new Map();let t=ts(UI.ini);
@@ -2008,7 +2028,7 @@ function vDash(){
     const fmK=[...fm.keys()],fmV=[...fm.values()];
     const media=fmV.length?fmV.reduce((a,b)=>a+b,0)/fmV.length:0;
     h+=`<div class="card"><div class="ch"><b class="ct">Frequência mensal</b><span class="tag">média ${fmt1(media)}/mês</span></div>
-      ${chart({xs:fmK,xLabels:fmK,bars:{vals:fmV,color:"var(--purple)"},series:[{pts:fmK.map((_,i)=>[i,media]),color:"var(--faint)",dash:true}]})}</div>`;
+      ${chart({xs:fmK,xLabels:fmK,tipFmt:v=>fmt1(v),bars:{vals:fmV,color:"var(--purple)",nome:"treinos"},series:[{pts:fmK.map((_,i)=>[i,media]),color:"var(--faint)",dash:true,nome:"média"}]})}</div>`;
   }
 
   /* ─────────────────────────── CORPO ─────────────────────────── */
@@ -2019,9 +2039,9 @@ function vDash(){
       if(cp.length>1){
         h+=`<div class="card"><b class="ct">Composição corporal</b>
           <div class="gt" style="margin-top:12px">Peso (kg)</div>
-          ${chart({h:150,xTime:true,xs:cp.map(m=>ts(m.data)),yFmt:v=>fmt1(v),series:[{pts:cp.map(m=>[ts(m.data),m.peso]),color:"var(--blue)",dots:cp.length<40}]})}
+          ${chart({h:150,xTime:true,xs:cp.map(m=>ts(m.data)),yFmt:v=>fmt1(v),tipFmt:v=>fmt1(v)+" kg",series:[{nome:"peso",pts:cp.map(m=>[ts(m.data),m.peso]),color:"var(--blue)",dots:cp.length<40}]})}
           <div class="gt">Gordura (%)</div>
-          ${chart({h:150,xTime:true,xs:cg.map(m=>ts(m.data)),yFmt:v=>fmt1(v),series:[{pts:cg.map(m=>[ts(m.data),m.gordura]),color:"var(--purple)",dots:cg.length<40}]})}</div>`;
+          ${chart({h:150,xTime:true,xs:cg.map(m=>ts(m.data)),yFmt:v=>fmt1(v),tipFmt:v=>fmt1(v)+"%",series:[{nome:"gordura",pts:cg.map(m=>[ts(m.data),m.gordura]),color:"var(--purple)",dots:cg.length<40}]})}</div>`;
       }
       if(comFitas.length){
         const atual=comFitas[0],ant=comFitas[1];
@@ -2847,6 +2867,41 @@ window.importarSaude=async file=>{
   }
 };
 
+/* ============================ toque nos gráficos ============================
+   Encostar ou arrastar o dedo num gráfico mostra a data e os valores do ponto
+   mais próximo. Os dados vêm prontos do chart() no atributo data-tip.
+   Tocar fora do gráfico esconde.                                            */
+(()=>{
+  let cur=null;
+  function mostrar(el,cx){
+    let d=el._tip;if(!d){try{d=el._tip=JSON.parse(el.dataset.tip)}catch(e){return}}
+    if(!d.p||!d.p.length)return;
+    const r=el.getBoundingClientRect(),k=r.width/d.w,vx=(cx-r.left)/k;
+    let best=d.p[0];for(const p of d.p)if(Math.abs(p[0]-vx)<Math.abs(best[0]-vx))best=p;
+    let ln=el.querySelector(".chl"),bx=el.querySelector(".chb");
+    if(!ln){ln=document.createElement("i");ln.className="chl";bx=document.createElement("div");bx.className="chb";el.append(ln,bx)}
+    if(el._sel!==best){el._sel=best;
+      bx.innerHTML=`<b>${esc(best[1])}</b>`+best[2].map(([c,nm,v])=>`<span><i style="background:${c}"></i>${esc(nm)}<em>${esc(v)}</em></span>`).join("")}
+    el.classList.add("tipon");cur=el;
+    const px=best[0]*k;
+    ln.style.left=px+"px";ln.style.top=(d.t*k)+"px";ln.style.height=((d.b-d.t)*k)+"px";
+    /* caixinha ao lado da linha, para não tapar o ponto */
+    const bw=bx.offsetWidth,gap=10;
+    let left=px<r.width/2?px+gap:px-gap-bw;left=Math.max(0,Math.min(r.width-bw,left));
+    bx.style.left=left+"px";bx.style.top=(d.t*k)+"px";
+  }
+  function esconder(){if(cur){cur.classList.remove("tipon");cur._sel=null;cur=null}}
+  document.addEventListener("pointerdown",e=>{
+    const el=e.target.closest&&e.target.closest(".chw");
+    if(el!==cur)esconder();
+    if(el)mostrar(el,e.clientX);
+  },true);
+  document.addEventListener("pointermove",e=>{
+    if(e.pointerType==="mouse"){const el=e.target.closest&&e.target.closest(".chw");if(el!==cur)esconder();if(el)mostrar(el,e.clientX);return}
+    if(cur&&cur.isConnected)mostrar(cur,e.clientX);
+  },{passive:true});
+})();
+
 /* ============================ shell ============================ */
 const TABS=[["inicio","home","Início"],["treino","treino","Treino"],["hist","cal","Histórico"],["dash","evol","Evolução"],["med","med","Medidas"],["bkp","bkp","Backup"]];
 let TAB_ANT=null;
@@ -2860,7 +2915,10 @@ function render(){
     contarTempoAba();
     if(TAB_ANT)registrarUso("aba",TAB);
   }
+  /* fileiras de chips roláveis: guarda a rolagem lateral para o toque não fazer a fileira pular */
+  const chipsX=mesmaAba?new Map([...app.querySelectorAll(".chips.scroll[data-k]")].map(c=>[c.dataset.k,c.scrollLeft])):null;
   app.innerHTML=views[TAB]();
+  if(chipsX)app.querySelectorAll(".chips.scroll[data-k]").forEach(c=>{const v=chipsX.get(c.dataset.k);if(v)c.scrollLeft=v});
   const pt=$("#progtop");
   if(pt){pt.innerHTML=progressoHTML();document.body.classList.toggle("prog",!!pt.innerHTML)}
   $("#nav").innerHTML=TABS.map(([id,icn,lb])=>`<button class="${TAB===id?"on":""}" onclick="TAB='${id}';render()"><span class="ic">${ic(icn,22,TAB===id?2.2:1.9)}</span>${lb}</button>`).join("");

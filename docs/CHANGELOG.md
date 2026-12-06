@@ -1,5 +1,10 @@
 # Changelog
 
+## 06/12/2026 · Evolução: filtros parados e valores nos gráficos (em teste em /Treino/teste-saude/)
+- As fileiras de chips da Evolução (grupamentos e exercícios) guardam a rolagem lateral: tocar num chip não faz a fileira voltar ao começo.
+- Todos os gráficos de linha e barras (volume, média móvel, carga máx, e1RM, tonelagem, frequência, peso, gordura e os do Saúde) mostram data e valores ao encostar ou arrastar o dedo. Tocar fora esconde.
+- Rótulos do eixo X não se sobrepõem mais no fim (era o "02/1202/12").
+
 ## 05/12/2026 · Conta única (a mesma conta do Jardim Digital)
 - Tela Backup ganhou o botão "Conta": entrar com e-mail e senha ou com Google (o botão do Google aparece quando o provedor estiver ligado no Supabase do Jardim). Com a conta ligada, o aparelho acessa a nuvem e a busca do Saúde sem a senha do servidor.
 - Ligar a conta: entrar com ela uma vez num aparelho que já tem a senha do servidor (o app faz isso sozinho). Em aparelho novo, basta entrar com a conta já ligada.
