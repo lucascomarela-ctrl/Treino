@@ -1,6 +1,6 @@
 # Changelog
 
-## 06/12/2026 · Evolução: filtros parados e valores nos gráficos (em teste em /Treino/teste-saude/)
+## 06/12/2026 · Evolução: filtros parados e valores nos gráficos (publicado no oficial)
 - As fileiras de chips da Evolução (grupamentos e exercícios) guardam a rolagem lateral: tocar num chip não faz a fileira voltar ao começo.
 - Todos os gráficos de linha e barras (volume, média móvel, carga máx, e1RM, tonelagem, frequência, peso, gordura e os do Saúde) mostram data e valores ao encostar ou arrastar o dedo. Tocar fora esconde.
 - Rótulos do eixo X não se sobrepõem mais no fim (era o "02/1202/12").

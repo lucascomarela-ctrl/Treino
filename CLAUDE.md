@@ -42,7 +42,7 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
 - O Lucas trabalha 100% na nuvem: a pasta local Documentos\Treino não é mais a fonte. Nunca subir backup `.json` (repo público).
 
 ## Apple Saúde (04/12/2026)
-- 05/12/2026: tela Saúde aprovada e publicada no `app/index.html` (oficial). `app/teste-saude/` segue como cópia de testes: mudar lá primeiro, mostrar, e só depois copiar para o oficial.
+- 05/12/2026: tela Saúde aprovada e publicada no `app/index.html` (oficial). **Desde 06/12/2026 o Lucas quer tudo direto no oficial e publicado** (não quer salvar outro link). `app/teste-saude/` fica só como cópia, sincronizada com o oficial (sem a linha do manifest).
 - Caminho: importar o `exportar.zip` (histórico) + busca automática: Atalho do iPhone grátis → Worker `/saude` → app busca ao abrir. Passo a passo em `docs/ATALHO-SAUDE.md`.
 - fflate 0.8.2 via jsDelivr, carregado só na hora de importar um .zip.
 - Worker no ar desde 04/12/2026: https://treino.lucas-comarela.workers.dev (D1 "treino" criado pelo workflow).
