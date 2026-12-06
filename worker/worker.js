@@ -5,6 +5,11 @@
  *  GET  /saude/ultimo   (mesmo token)                        → último envio cru, para conferir o Atalho
  *  POST /laudo   {imagem: base64 jpeg}                → Claude Haiku 5.5 lê o laudo de bioimpedância
  *  GET  /        → saúde do serviço
+ *  Conta única (05/12/2026): as rotas com senha também aceitam a sessão da conta do Jardim Digital (Supabase Auth),
+ *  desde que a conta tenha sido ligada a este Treino:
+ *  POST /conta/vincular {sessao}  (Authorization: Bearer TOKEN_SAUDE)  → liga a conta (prova que é o dono: tem a senha)
+ *  GET  /conta                    (Authorization: Bearer <sessão>)     → {vinculada, email}
+ *  O Atalho do iPhone continua com o TOKEN_SAUDE (atalho não faz login).
  * Segredos: TOKEN_SAUDE, ANTHROPIC_API_KEY. Banco: D1 ligado como DB (ver wrangler.toml e schema.sql).
  */
 const MODELO = 'claude-haiku-5-5';
@@ -46,9 +51,53 @@ const lista = (v) => {
   if (Array.isArray(v)) return v.map((x) => (x == null ? '' : String(x).trim()));
   return String(v).split(/\r?\n/).map((x) => x.trim());
 };
+/* ---------- quem pode entrar: a senha do Atalho ou uma conta ligada ----------
+   A sessão é conferida no servidor de contas (função "ia" do Jardim, rota conta/sessao) e guardada por 5 minutos
+   na memória. Conta ligada = linha na tabela `contas` do D1. */
+const CONTAS_URL = 'https://jlsgozzuoakjfiqzatid.supabase.co/functions/v1/ia';
+const MAX_CONTAS = 3;
+const sessoes = new Map(); // sessão → { uid, email, ate }
+const bearer = (req) => (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+const temSenha = (req, env) => !!env.TOKEN_SAUDE && bearer(req) === env.TOKEN_SAUDE;
+async function conferirSessao(env, sessao) {
+  if (!sessao || sessao.split('.').length !== 3) return null; // sessão do Supabase é um JWT
+  const g = sessoes.get(sessao);
+  if (g && g.ate > Date.now()) return g;
+  const r = await fetch((env.CONTAS_URL || CONTAS_URL).replace(/\/+$/, '') + '/conta/sessao', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sessao }, body: '{}' });
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => null);
+  if (!j || !j.uid) return null;
+  if (sessoes.size > 200) sessoes.clear();
+  const u = { uid: j.uid, email: j.email || '', ate: Date.now() + 5 * 60000 };
+  sessoes.set(sessao, u);
+  return u;
+}
+async function contaLigada(env, uid) {
+  return !!(await env.DB.prepare('SELECT uid FROM contas WHERE uid = ?1').bind(uid).first());
+}
 async function autorizado(req, env) {
-  const auth = req.headers.get('Authorization') || '';
-  return !!env.TOKEN_SAUDE && auth === 'Bearer ' + env.TOKEN_SAUDE;
+  if (temSenha(req, env)) return true;
+  const u = await conferirSessao(env, bearer(req)).catch(() => null);
+  return !!u && (await contaLigada(env, u.uid));
+}
+// Liga a conta ao Treino. Só quem tem a senha do servidor pode ligar.
+async function vincularConta(req, env) {
+  if (!temSenha(req, env)) return json(req, { erro: 'não autorizado' }, 401);
+  const corpo = await req.json().catch(() => ({}));
+  const u = await conferirSessao(env, String(corpo.sessao || ''));
+  if (!u) return json(req, { erro: 'sua entrada venceu, entre de novo' }, 400);
+  if (!(await contaLigada(env, u.uid))) {
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM contas').first();
+    if (n && n.n >= MAX_CONTAS) return json(req, { erro: 'limite de contas ligadas atingido' }, 403);
+    await env.DB.prepare('INSERT INTO contas (uid, email, criadoEm) VALUES (?1, ?2, ?3)').bind(u.uid, u.email, new Date().toISOString()).run();
+  }
+  return json(req, { ok: true, vinculada: true, email: u.email });
+}
+async function verConta(req, env) {
+  const u = await conferirSessao(env, bearer(req));
+  if (!u) return json(req, { erro: 'não autorizado' }, 401);
+  return json(req, { vinculada: await contaLigada(env, u.uid), email: u.email });
 }
 async function receberSaude(req, env) {
   if (!(await autorizado(req, env))) return json(req, { erro: 'não autorizado' }, 401);
@@ -283,6 +332,8 @@ export default {
       if (url.pathname === '/dados/versoes' && req.method === 'GET') return await listarVersoes(req, env);
       if (url.pathname === '/pendente' && req.method === 'POST') return await receberPendente(req, env);
       if (url.pathname === '/pendente/aplicar' && req.method === 'POST') return await aplicarPendente(req, env);
+      if (url.pathname === '/conta/vincular' && req.method === 'POST') return await vincularConta(req, env);
+      if (url.pathname === '/conta' && req.method === 'GET') return await verConta(req, env);
       if (url.pathname === '/laudo' && req.method === 'POST') return await lerLaudo(req, env);
       if (url.pathname === '/') return json(req, { app: 'treino', ok: true });
       return json(req, { erro: 'rota não encontrada' }, 404);

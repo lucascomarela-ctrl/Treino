@@ -1,5 +1,11 @@
 # Changelog
 
+## 05/12/2026 · Conta única (a mesma conta do Jardim Digital)
+- Tela Backup ganhou o botão "Conta": entrar com e-mail e senha ou com Google (o botão do Google aparece quando o provedor estiver ligado no Supabase do Jardim). Com a conta ligada, o aparelho acessa a nuvem e a busca do Saúde sem a senha do servidor.
+- Ligar a conta: entrar com ela uma vez num aparelho que já tem a senha do servidor (o app faz isso sozinho). Em aparelho novo, basta entrar com a conta já ligada.
+- Worker: aceita a sessão da conta (conferida na função `ia` do Jardim, rota `conta/sessao`) além da senha; rotas `POST /conta/vincular` e `GET /conta`; tabela `contas` no D1 (até 3 contas). O Atalho do iPhone continua com a senha.
+- Aplicado na cópia de testes e no oficial; quem usa só a senha não percebe diferença.
+
 ## 05/12/2026 · Gnosys publicado no oficial
 - Aprovado pelo Lucas ("vamos"). Logo revisada: estrela 20% menor, com margem de respiro para a borda arredondada do iPhone, setas e anilha mais grossas.
 - `app/index.html` = teste (com o link do manifest), `app/icones/` com a logo nova, manifest `name`/`short_name` = Gnosys.

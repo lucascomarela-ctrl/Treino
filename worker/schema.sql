@@ -40,3 +40,10 @@ CREATE TABLE IF NOT EXISTS dados_versoes (versao INTEGER PRIMARY KEY, partes INT
 -- carga pendente (05/12/2026): o navegador deposita, só um pedido com a senha aplica (confere o hash)
 CREATE TABLE IF NOT EXISTS pendente_partes (parte INTEGER PRIMARY KEY, conteudo TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS pendente_meta (id INTEGER PRIMARY KEY, partes INTEGER NOT NULL, hash TEXT NOT NULL, recebidoEm TEXT NOT NULL);
+
+-- 05/12/2026: contas (Supabase Auth do Jardim Digital) ligadas a este Treino. Ver /conta/vincular no worker.js.
+CREATE TABLE IF NOT EXISTS contas (
+  uid      TEXT PRIMARY KEY,   -- id do usuário no Supabase Auth
+  email    TEXT,
+  criadoEm TEXT NOT NULL
+);
