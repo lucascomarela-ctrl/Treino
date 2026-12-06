@@ -160,3 +160,7 @@ O backup não foi para o repositório (é público).
 
 ## 05/12/2026 (05/12o)
 - Rodapé: medido no ícone (área visível 812 de 874 pt; o iOS não desenha abaixo). Barra de status passa a "black" para a página ocupar até o fim; se faltar tela, a barra de abas fica inteira (sem recuo) em vez de cortada.
+
+## 06/12/2026 (06/12b)
+- Saúde: o Atalho agrupado por dia somava leituras pontuais (FC repouso 212 bpm, VFC 1.600 ms, peso 1.368 kg). Agora o app desfaz a soma pela mediana do último ano (até 6 leituras) e descarta o que for impossível; os dias já gravados são corrigidos ao abrir e a correção sobe para a nuvem.
+- Análises: opção "Tudo" no gráfico mensal, com todo o histórico desde 08/2019.

@@ -2375,6 +2375,17 @@ function carregarEstadoUI(){
    exercício, sono (com fases), coração, peso e a lista de treinos.
    Quando o mesmo dado vem de mais de uma origem (iPhone e Watch), fica a origem
    com o maior total do dia, para não contar em dobro.                         */
+const FAIXA_SAUDE={fcRepouso:[30,110],vfc:[5,200],peso:[35,200],gorduraPct:[3,60],massaMagra:[25,120],vo2max:[15,90]};
+/* referência (mediana do último ano, só valores possíveis) para desfazer a soma: 212 bpm com referência 57 = 4 leituras somadas = 53 */
+function refSaude(k){if(!SAU||!SAU.dias)return null;const f=FAIXA_SAUDE[k],ini=isoD(Date.now()-400*DAY),l=[];
+  for(const d in SAU.dias)if(d>=ini){const v=SAU.dias[d][k];if(v!=null&&v>=f[0]&&v<=f[1])l.push(v)}
+  if(l.length<5)return null;l.sort((a,b)=>a-b);return l[l.length>>1]}
+function desfazSoma(k,v,ref){if(!FAIXA_SAUDE[k]||!ref||!isFinite(v))return v;if(v>ref*1.5){const q=Math.round(v/ref);v=q>=2&&q<=6?v/q:NaN}return v}
+/* corrige dias já gravados: desfaz a soma quando dá, e apaga o que continuar impossível */
+function limparSaudeImpossivel(){if(!SAU||!SAU.dias)return 0;let n=0;const refs={};for(const k in FAIXA_SAUDE)refs[k]=refSaude(k);
+  for(const d in SAU.dias){const x=SAU.dias[d];for(const k in FAIXA_SAUDE){if(x[k]==null)continue;const f=FAIXA_SAUDE[k];
+    if(x[k]<f[0]||x[k]>f[1]||(refs[k]&&x[k]>refs[k]*1.5)){const nv=Math.round(desfazSoma(k,x[k],refs[k])*10)/10;n++;
+      if(isFinite(nv)&&nv>=f[0]&&nv<=f[1])x[k]=nv;else delete x[k]}}}return n}
 function LeitorSaude(){
   const Q={StepCount:"passos",ActiveEnergyBurned:"kcalAtiva",BasalEnergyBurned:"kcalRepouso",AppleExerciseTime:"exercicioMin",
     DistanceWalkingRunning:"km",RestingHeartRate:"fcRepouso",HeartRateVariabilitySDNN:"vfc",VO2Max:"vo2max",
@@ -2406,6 +2417,9 @@ function LeitorSaude(){
     else if(k==="peso"){if(u==="lb")v*=0.45359237;else if(u==="g")v/=1000}
     else if(k==="massaMagra"){if(u==="lb")v*=0.45359237;else if(u==="g")v/=1000}
     else if(k==="gorduraPct"){if(v<=1)v*=100}
+    /* 06/12/2026: o Atalho agrupado por dia SOMA as leituras pontuais (ex.: 18 pesagens = 1368 kg, 4 leituras de FC = 212 bpm).
+       Valor fora da faixa possível de um corpo humano é descartado. */
+    if(FAIXA_SAUDE[k]&&(v<FAIXA_SAUDE[k][0]||v>FAIXA_SAUDE[k][1]))return;
     const dia=String(a.startDate||"").slice(0,10);if(dia.length<10)return;
     if(SOMA[k]){const d=(somas[dia]=somas[dia]||{}),c=(d[k]=d[k]||{}),fo=fonteDe(a);c[fo]=(c[fo]||0)+v}
     else if(k==="fcRepouso"||k==="vfc"){const d=(medias[dia]=medias[dia]||{}),c=(d[k]=d[k]||[0,0]);c[0]+=v;c[1]++}
@@ -2525,7 +2539,8 @@ function LeitorSaude(){
         treinos.push({inicio:qi.txt,ms:qi.ms,min:min!=null?Math.round(min):null,tipo:tipoTreinoTexto(x.tipo),kcal:isFinite(kc)?kc:null,km:isFinite(km)?km:null,fcMedia:isFinite(fc)?fc:null,fcMax:null,fonte:fonte||"Atalho"});return;
       }
       const tipo=Object.keys(Q).find(k=>Q[k]===ch);if(!tipo)return;
-      const v=numBR(valor);if(!isFinite(v))return;
+      let v=numBR(valor);if(!isFinite(v))return;
+      if(FAIXA_SAUDE[ch]){v=desfazSoma(ch,v,refSaude(ch));if(!isFinite(v))return}
       /* totais do dia (passos, kcal...) já vêm somados por dia; envios diferentes podem repetir o mesmo dia com início diferente,
          então cada linha vira uma "origem" própria e o dia fica com a maior, sem somar em dobro */
       const SOMA_ATALHO={passos:1,kcalAtiva:1,kcalRepouso:1,exercicioMin:1,km:1};
@@ -2648,14 +2663,18 @@ function analisesSaude(){
     return `<tr><td>${nome}</td><td><b>${a==null?"—":f(a)}</b></td><td>${b==null?"—":f(b)} ${seta(a,b,bom)}</td><td>${c==null?"—":f(c)} ${seta(a,c,bom)}</td></tr>`}).join("");
   /* tendência mensal (24 meses) */
   const met=UI.anaMet||"sono", meses=[];
-  const f0=new Date(F);for(let i=23;i>=0;i--){const d=new Date(Date.UTC(f0.getUTCFullYear(),f0.getUTCMonth()-i,1));meses.push(d.toISOString().slice(0,7))}
+  /* 06/12/2026: opção "Tudo" mostra todos os meses desde o começo do histórico */
+  const tudo=!!UI.anaTudo, f0=new Date(F), ini0=String(SAU.de||fim).slice(0,7);
+  const nM=tudo?Math.max(1,(f0.getUTCFullYear()-+ini0.slice(0,4))*12+f0.getUTCMonth()-(+ini0.slice(5,7)-1)+1):24;
+  for(let i=nM-1;i>=0;i--){const d=new Date(Date.UTC(f0.getUTCFullYear(),f0.getUTCMonth()-i,1));meses.push(d.toISOString().slice(0,7))}
+  const passoM=Math.max(1,Math.ceil(meses.length/5)), rotM=meses.map((m,i)=>(i%passoM===0&&meses.length-1-i>=passoM*0.6)||i===meses.length-1?m.slice(5)+"/"+m.slice(2,4):"");
   const porMes=meses.map(m=>{if(met==="treinos")return [...diasTreino].filter(d=>d.startsWith(m)).length;
     let s=0,n=0;for(const d in D)if(d.startsWith(m)){const v=val(d,met);if(v!=null){s+=v;n++}}return n?s/n:null});
   const opc=[["sono","Sono"],["fcRepouso","FC repouso"],["vfc","VFC"],["peso","Peso"],["kcalAtiva","Kcal ativas"],["passos","Passos"],["vo2max","VO₂"],["treinos","Treinos/mês"]];
   const cores={sono:"#6DA3C7",fcRepouso:"var(--red)",vfc:"var(--green)",peso:"var(--blue)",kcalAtiva:"var(--acc)",passos:"var(--green)",vo2max:"#A78BFA",treinos:"var(--amber)"};
   const fmtM=met==="sono"?(v=>fmt1(v)+"h"):met==="peso"||met==="vo2max"?(v=>fmt1(v)):(v=>v>=1000?fmt1(v/1000)+"k":Math.round(v));
-  const graf=met==="treinos"?chart({xs:meses,xLabels:meses.map((m,i)=>i===20?"":m.slice(5)+"/"+m.slice(2,4)),bars:{vals:porMes,color:cores.treinos},yFmt:fmtM,h:160})
-    :chart({xs:meses,xLabels:meses.map((m,i)=>i===20?"":m.slice(5)+"/"+m.slice(2,4)),series:[{pts:porMes.map((v,i)=>[i,v]),color:cores[met],dots:true}],yFmt:fmtM,h:160});
+  const graf=met==="treinos"?chart({xs:meses,xLabels:rotM,bars:{vals:porMes,color:cores.treinos},yFmt:fmtM,h:160})
+    :chart({xs:meses,xLabels:rotM,series:[{pts:porMes.map((v,i)=>[i,v]),color:cores[met],dots:true}],yFmt:fmtM,h:160});
   /* treino x recuperação (últimos 365 dias): noite seguinte e manhã seguinte */
   const g={t:{s:[],v:[],f:[],k:[]},d:{s:[],v:[],f:[],k:[]}};
   for(let i=1;i<365;i++){const d=dia(i),seg=dia(i-1),G=diasTreino.has(d)?g.t:g.d;
@@ -2678,7 +2697,8 @@ function analisesSaude(){
   return `<div class="card"><div class="ch"><b class="stit">${ic("evol",17)}Análises do histórico</b><span class="tag">desde ${brDate(SAU.de||fim).slice(3)}</span></div>
     ${fr.length?`<ul class="sub" style="line-height:1.55;padding-left:18px;margin:4px 0 10px">${fr.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}
     <div class="chips" style="margin:6px 0 4px;flex-wrap:wrap">${opc.map(([k,l])=>`<button class="chip ${met===k?"on":""}" onclick="UI.anaMet='${k}';render()">${l}</button>`).join("")}</div>
-    <div class="sub" style="margin-bottom:4px">Média por mês, últimos 24 meses</div>${graf}
+    <div class="chips" style="margin:2px 0 6px"><button class="chip ${!tudo?"on":""}" onclick="UI.anaTudo=false;render()">24 meses</button><button class="chip ${tudo?"on":""}" onclick="UI.anaTudo=true;render()">Tudo (desde ${ini0.slice(5)}/${ini0.slice(2,4)})</button></div>
+    <div class="sub" style="margin-bottom:4px">Média por mês${tudo?", todo o histórico":", últimos 24 meses"}</div>${graf}
     <div class="sub" style="margin:12px 0 4px"><b>Comparativo</b> (média por dia)</div>
     <table class="tana"><tr><th></th><th>30 dias</th><th>30 anteriores</th><th>há 1 ano</th></tr>${linhas}</table>
     ${st!=null||vt!=null?`<div class="sub" style="margin:12px 0 4px"><b>Treino e recuperação</b> (último ano)</div>
@@ -2802,6 +2822,8 @@ const SAUDE_CFG_KEY="treino-saude-cfg-v1";
 let SAUCFG={};try{SAUCFG=JSON.parse(localStorage.getItem(SAUDE_CFG_KEY)||"{}")||{}}catch(e){}
 /* correção 05/12/2026: valores como "210.146" eram lidos como 210 mil e envios repetidos somavam o mesmo dia.
    Uma vez só: limpa os totais diários vindos do Atalho (desde 01/11/2026) e busca tudo de novo do servidor. */
+/* 06/12/2026: corrige FC de repouso, VFC, peso etc. somados pelo Atalho (ex.: 212 bpm, 1368 kg) e sobe a correção */
+if(limparSaudeImpossivel())salvarSaude();
 if(!SAUCFG.corrigido1){if(SAU&&SAU.dias){for(const d in SAU.dias)if(d>="2026-11-01")for(const k of ["passos","kcalAtiva","kcalRepouso","exercicioMin","km"])delete SAU.dias[d][k];salvarSaude()}
   SAUCFG.ultimaBusca=null;SAUCFG.corrigido1=true;try{localStorage.setItem(SAUDE_CFG_KEY,JSON.stringify(SAUCFG))}catch(e){}}
 if(!SAUCFG.url)SAUCFG.url="https://treino.lucas-comarela.workers.dev";
@@ -2866,7 +2888,7 @@ function statusBuscaSaude(){
   const min=SAUCFG.ultimaBusca?Math.round((Date.now()-SAUCFG.ultimaBusca)/60000):null;
   const q=min==null?"ainda não buscou":min<1?"buscado agora":min<60?`buscado há ${min} min`:min<1440?`buscado há ${Math.round(min/60)} h`:`buscado há ${Math.round(min/1440)} dia(s)`;
   const env=SAU&&SAU.ultimoEnvio?` · último envio do iPhone ${brDate(isoD(Date.parse(SAU.ultimoEnvio))).slice(0,5)} ${new Date(SAU.ultimoEnvio).toTimeString().slice(0,5)}`:"";
-  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 06/12a`}</div>`;
+  return `<div class="sub" style="margin-top:2px;${SAUCFG.erro?"color:var(--red)":""}">${SAUCFG.erro?`Busca automática com erro: ${esc(SAUCFG.erro)}`:`Busca automática ligada · ${q}${env} · versão 06/12b`}</div>`;
 }
 window.importarSaude=async file=>{
   const mb=b=>b>=1e9?fmt1(b/1e9)+" GB":Math.round(b/1e6)+" MB";
