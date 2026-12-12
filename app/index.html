@@ -71,6 +71,8 @@ button{font-family:inherit;background:var(--card2);border:1px solid var(--line);
   padding:10px 14px;font-size:15px;font-weight:500;cursor:pointer;min-height:44px}
 .btn-p{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:700}
 .btn-g{background:transparent;border-color:var(--line);color:var(--tx2)}
+.btn-lk{background:transparent;border-color:transparent;color:var(--tx2);font-size:15px;font-weight:400;text-decoration:underline}
+.macts button.btn-lk{min-height:44px}
 .btn-o{background:transparent;border-color:rgba(255,138,61,.5);color:var(--acc-tx);font-weight:700}
 .btn-danger{background:transparent;border-color:#4A2A22;color:var(--down)}
 .btn-del{background:var(--red);border-color:var(--red);color:#1C0D0D;font-weight:700}
@@ -706,16 +708,16 @@ window.abrirConta=async aviso=>{
        try{const j=await contasPost("conta/entrar",{email,senha});window.__ctE=window.__ctS=undefined;await contaEntrou(j.sessao)}
        catch(e){bs.forEach(b=>b.disabled=false);const t=String(e&&e.message||e);if(m)m.textContent=/incorretos|confirme/.test(t)?t[0].toUpperCase()+t.slice(1)+".":"Não consegui entrar agora. Tente de novo em instantes."}}},
      ...(op.google&&op.auth?[{label:"Entrar com Google",cls:"btn-g",fn:()=>{location.href=op.auth+"/authorize?provider=google&redirect_to="+encodeURIComponent(location.origin+location.pathname)}}]:[]),
-     {label:"Esqueci a senha",cls:"btn-g",manter:true,fn:async()=>{
+     {label:"Cancelar",cls:"btn-g",esc:true},
+     {label:"Esqueci a senha",cls:"btn-lk",manter:true,fn:async()=>{
        /* o link do e-mail abre o Jardim Digital (dono da conta), que pede a senha nova; ela vale aqui também */
        const email=String(window.__ctE||"").trim(), m=$("#ct-msg"), bs=document.querySelectorAll("#modal .macts button");
        if(!email){if(m)m.textContent="Escreva o seu e-mail acima e toque de novo em Esqueci a senha.";const c=$("#ct-email");if(c)c.focus();return}
        if(m)m.textContent="Enviando o e-mail…";bs.forEach(b=>b.disabled=true);
        try{await contasPost("conta/recuperar",{email,voltar:location.origin+"/jardim-digital/"});
          if(m)m.textContent="Se houver conta com "+email+", o e-mail chega em instantes. O link abre o Jardim Digital para criar a senha nova. Depois volte aqui e entre."}
-       catch(e){const t=String(e&&e.message||e);if(m)m.textContent=/aguarde/.test(t)?"Aguarde um minuto antes de pedir outro e-mail.":"Não consegui enviar agora. Tente de novo em instantes."}
-       bs.forEach(b=>b.disabled=false)}},
-     {label:"Cancelar",cls:"btn-g",esc:true}],{col:true});
+       catch(e){const t=String(e&&e.message||e);if(m)m.textContent=/aguarde/.test(t)?"Aguarde um minuto antes de pedir outro e-mail.":/inválido/.test(t)?"Confira o e-mail digitado.":"Não consegui enviar agora. Tente de novo em instantes."}
+       bs.forEach(b=>b.disabled=false)}}],{col:true});
 };
 /* volta do Google: a sessão chega no fim do endereço (#access_token=...). Lê, limpa o endereço e confere. */
 setTimeout(async()=>{
