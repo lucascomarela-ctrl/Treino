@@ -1,5 +1,11 @@
 # Changelog
 
+## 12/12/2026 · Botões − e + nas séries (publicado no oficial)
+- Na tela Treino, cada campo de carga e de reps ganhou um − à esquerda e um + à direita, discretos (cinza, acendem em laranja ao tocar). O número fica no centro e a unidade (kg, reps, s ou a diferença para a última vez) passa para baixo dele.
+- Reps: de 1 em 1. Exercício por tempo: de 5 em 5 s.
+- Carga com passo proporcional: abaixo de 10 kg, 1 kg; de 10 a 29,5 kg, 2,5 kg; de 30 a 99,5 kg, 5 kg; a partir de 100 kg, 10 kg. Descendo, vale o passo da faixa de baixo (100 → 95, 30 → 27,5). Exercício com `[barras]` sobe de 1 em 1 placa.
+- Campo vazio: o + copia o valor da série anterior. Os botões não abrem o teclado.
+
 ## 06/12/2026 · Evolução: filtros parados e valores nos gráficos (publicado no oficial)
 - As fileiras de chips da Evolução (grupamentos e exercícios) guardam a rolagem lateral: tocar num chip não faz a fileira voltar ao começo.
 - Todos os gráficos de linha e barras (volume, média móvel, carga máx, e1RM, tonelagem, frequência, peso, gordura e os do Saúde) mostram data e valores ao encostar ou arrastar o dedo. Tocar fora esconde.
