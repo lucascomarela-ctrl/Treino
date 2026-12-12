@@ -1,5 +1,8 @@
 # Changelog
 
+## 12/12/2026 · Esqueci a senha na conta
+- Tela de entrar com a conta ganhou "Esqueci a senha": manda o e-mail de recuperação pelo servidor de contas (`conta/recuperar`). O link abre o Jardim Digital, que pede a senha nova; a mesma senha vale aqui. Aplicado na cópia de testes e no oficial. Depende do envio de e-mail ligado no Supabase do Jardim.
+
 ## 12/12/2026 · Botões − e + nas séries (publicado no oficial)
 - Na tela Treino, cada campo de carga e de reps ganhou um − à esquerda e um + à direita, discretos (cinza, acendem em laranja ao tocar). O número fica no centro e a unidade (kg, reps, s ou a diferença para a última vez) passa para baixo dele.
 - Reps: de 1 em 1. Exercício por tempo: de 5 em 5 s.
