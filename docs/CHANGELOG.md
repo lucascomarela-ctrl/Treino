@@ -1,5 +1,11 @@
 # Changelog
 
+## 16/12/2026 · Botões − e + mais confiáveis (publicado no oficial)
+- Os botões saíram de dentro do <label> do campo: no iPhone o toque às vezes ia para o campo em vez do botão. Agora o toque nunca abre nem fecha o teclado.
+- O passo é dado ao soltar o dedo; arrastar a série para apagar ou rolar a tela começando num botão não muda o valor. Segurar o botão repete o passo.
+- Área de toque um pouco maior (30 px, mais 5 px para fora da borda) e o campo pisca em laranja a cada passo.
+- Na série marcada, a diferença para a última vez agora mostra a unidade e a cor ("−15 kg" em vermelho, "+10 reps" em verde) e se atualiza na hora ao usar − e +. Antes aparecia só "−15", parecendo o passo do botão.
+
 ## 12/12/2026 · Esqueci a senha na conta
 - Tela de entrar com a conta ganhou "Esqueci a senha": manda o e-mail de recuperação pelo servidor de contas (`conta/recuperar`). O link abre o Jardim Digital, que pede a senha nova; a mesma senha vale aqui. Aplicado na cópia de testes e no oficial. Depende do envio de e-mail ligado no Supabase do Jardim.
 

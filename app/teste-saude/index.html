@@ -235,14 +235,18 @@ body.prog #app{padding-top:14px}
 .cell .un{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11.5px;font-weight:500;color:var(--faint);pointer-events:none;white-space:nowrap}
 .cell .un.up,.cell .un.down{font-weight:700;font-size:12.5px}
 /* − e + discretos nas pontas do campo; número no centro e unidade embaixo */
-.cell.pm input{padding:0 28px 11px;text-align:center}
+.cell.pm input{padding:0 29px 11px;text-align:center}
 .cell.pm .un{right:auto;left:50%;top:auto;bottom:4px;transform:translateX(-50%);font-size:10px;line-height:1}
 .cell.pm .un.up,.cell.pm .un.down{font-size:10.5px}
-.pmb{position:absolute;top:0;bottom:0;width:28px;min-height:0;height:auto;padding:0;border:none;background:none;border-radius:12px;
+.cell.pm .un.up{color:var(--up)}.cell.pm .un.down{color:var(--down)}
+.cell.pm.pisca input{animation:pisca .35s ease}
+@keyframes pisca{0%{border-color:var(--acc)}100%{}}
+.pmb{position:absolute;top:0;bottom:0;width:30px;min-height:0;height:auto;padding:0;border:none;background:none;border-radius:12px;
   color:var(--faint);font-family:var(--fd);font-size:19px;font-weight:500;line-height:1;display:flex;align-items:center;justify-content:center;
-  -webkit-tap-highlight-color:transparent;touch-action:manipulation;z-index:1}
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;z-index:1;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .pmb.m{left:0}.pmb.p{right:0}
-.pmb:active{color:var(--acc);background:rgba(255,138,61,.10)}
+.pmb::after{content:"";position:absolute;top:-4px;bottom:-4px;width:6px}.pmb.m::after{left:-5px}.pmb.p::after{right:-5px}
+.pmb.seg,.pmb:active{color:var(--acc);background:rgba(255,138,61,.12)}
 .chk{width:48px;height:48px;min-height:48px;padding:0;border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--faint)}
 .chk.on{background:var(--green);border-color:var(--green);color:#0B1F12}
 .setrow.ok .sn{background:var(--green-soft);color:var(--up)}
@@ -1424,17 +1428,13 @@ function cardFoco(n,ei){
   const tempo=ehTempo(ex.nome), editar=!String(ex.nome||"").trim()||ex.editNome;
   let k=0;
   const linhas=ex.sets.map((x,si)=>{
-    const nr=x.warm?null:++k, r=x.warm?null:refEf[k-1];
-    let uC="kg",cC="",uR=tempo?"s":"reps",cR="";
-    if(x.ok&&r){
-      const dc=(num(x.carga)||0)-(num(r.carga)||0), dr=(num(x.reps)||0)-(num(r.reps)||0);
-      if(Math.abs(dc)>=0.05){uC=(dc>0?"+":"−")+fmt1(Math.abs(dc));cC=dc>0?"up":"down"}
-      if(dr){uR=(dr>0?"+":"−")+Math.abs(dr);cR=dr>0?"up":"down"}
-    }
+    const nr=x.warm?null:++k;
+    const {uC,cC,uR,cR}=difSerie(ex,si,refEf);
+    const pm=(campo,dir,rot)=>`<button type="button" class="pmb ${dir<0?"m":"p"}" tabindex="-1" aria-label="${rot}" data-pm="${ei},${si},${campo},${dir}">${dir<0?"−":"+"}</button>`;
     return `<div class="setrow${x.ok?" ok":""}${x.warm?" warm":""}" data-si="${ei}-${si}">
       <button class="sn" aria-label="Opções da série ${x.warm?"de aquecimento":nr}" onclick="menuSerie(${ei},${si})">${x.warm?"AQ":nr}</button>
-      <label class="cell pm"><button type="button" class="pmb m" tabindex="-1" aria-label="Diminuir carga" onpointerdown="event.preventDefault()" onclick="passoSerie(${ei},${si},'carga',-1,this)">−</button><input inputmode="decimal" aria-label="Carga" value="${esc(x.carga)}" oninput="UI.novo.exercicios[${ei}].sets[${si}].carga=this.value;agendarRascunho()"><span class="un ${cC}">${uC}</span><button type="button" class="pmb p" tabindex="-1" aria-label="Aumentar carga" onpointerdown="event.preventDefault()" onclick="passoSerie(${ei},${si},'carga',1,this)">+</button></label>
-      <label class="cell pm"><button type="button" class="pmb m" tabindex="-1" aria-label="Diminuir ${tempo?"tempo":"repetições"}" onpointerdown="event.preventDefault()" onclick="passoSerie(${ei},${si},'reps',-1,this)">−</button><input inputmode="numeric" aria-label="${tempo?"Segundos":"Repetições"}" value="${esc(x.reps)}" oninput="UI.novo.exercicios[${ei}].sets[${si}].reps=this.value;agendarRascunho()"><span class="un ${cR}">${uR}</span><button type="button" class="pmb p" tabindex="-1" aria-label="Aumentar ${tempo?"tempo":"repetições"}" onpointerdown="event.preventDefault()" onclick="passoSerie(${ei},${si},'reps',1,this)">+</button></label>
+      <div class="cell pm"><input inputmode="decimal" aria-label="Carga" value="${esc(x.carga)}" oninput="UI.novo.exercicios[${ei}].sets[${si}].carga=this.value;agendarRascunho()"><span class="un ${cC}" data-un="carga">${uC}</span>${pm("carga",-1,"Diminuir carga")}${pm("carga",1,"Aumentar carga")}</div>
+      <div class="cell pm"><input inputmode="numeric" aria-label="${tempo?"Segundos":"Repetições"}" value="${esc(x.reps)}" oninput="UI.novo.exercicios[${ei}].sets[${si}].reps=this.value;agendarRascunho()"><span class="un ${cR}" data-un="reps">${uR}</span>${pm("reps",-1,tempo?"Diminuir tempo":"Diminuir repetições")}${pm("reps",1,tempo?"Aumentar tempo":"Aumentar repetições")}</div>
       <button class="chk${x.ok?" on":""}" aria-label="${x.ok?"Série feita":"Marcar série como feita"}" onclick="toggleSerie(${ei},${si})">${ic("check",22,x.ok?2.8:2.4)}</button>
     </div>`}).join("");
   const nomeHTML=editar
@@ -1465,13 +1465,28 @@ function rolarParaFoco(){
 window.toggleCab=()=>{UI.cabAberto=!UI.cabAberto;render();if(UI.cabAberto){const a=$("#app");if(a)a.scrollTop=0}};
 window.focarEx=ei=>{UI.novo.foco=ei;render();rolarParaFoco()};
 window.reabrirEx=ei=>{const ex=UI.novo.exercicios[ei];if(!ex)return;ex.done=false;UI.novo.foco=ei;render();rolarParaFoco()};
+/* rótulo embaixo do número: a unidade ou, na série marcada, a diferença
+   para a mesma série da última vez (ex.: "−15 kg", "+2 reps")          */
+function difSerie(ex,si,refEf){
+  const tempo=ehTempo(ex.nome),x=ex.sets[si];
+  let uC="kg",cC="",uR=tempo?"s":"reps",cR="";
+  if(x.warm||!x.ok)return{uC,cC,uR,cR};
+  if(!refEf){const ref=ex.nome?ultimaVez(ex.nome):null;refEf=ref?ref.sets.filter(s=>!s.warm):[]}
+  const r=refEf[ex.sets.slice(0,si+1).filter(s=>!s.warm).length-1];if(!r)return{uC,cC,uR,cR};
+  const dc=(num(x.carga)||0)-(num(r.carga)||0), dr=(num(x.reps)||0)-(num(r.reps)||0);
+  if(Math.abs(dc)>=0.05){uC=(dc>0?"+":"−")+fmt1(Math.abs(dc))+" kg";cC=dc>0?"up":"down"}
+  if(dr){uR=(dr>0?"+":"−")+Math.abs(dr)+(tempo?" s":" reps");cR=dr>0?"up":"down"}
+  return{uC,cC,uR,cR};
+}
 /* botões − e + da série: reps de 1 em 1 (tempo de 5 em 5 s); carga com passo
-   proporcional ao valor. Descendo, vale o passo da faixa de baixo (100 → 95). */
+   proporcional ao valor. Descendo, vale o passo da faixa de baixo (100 → 95).
+   Segurar o botão repete. Os botões ficam fora de <label> e não pegam foco,
+   então o teclado não abre nem fecha ao tocar neles (iPhone).             */
 const passoCarga=(v,nome)=>/\[barras\]/i.test(String(nome||""))?1:v<10?1:v<30?2.5:v<100?5:10;
 window.passoSerie=(ei,si,campo,dir,btn)=>{
   const ex=UI.novo&&UI.novo.exercicios[ei],x=ex&&ex.sets[si];if(!x)return;
   let v=num(x[campo]);
-  if(!isFinite(v)){/* vazio: parte da série anterior preenchida, se houver */
+  if(!isFinite(v)){/* vazio: o + copia a série anterior preenchida */
     for(let i=si-1;i>=0&&!isFinite(v);i--)v=num(ex.sets[i][campo]);
     if(!isFinite(v))v=0;else if(dir>0){dir=0}
   }
@@ -1479,9 +1494,36 @@ window.passoSerie=(ei,si,campo,dir,btn)=>{
   const p=campo==="reps"?(tempo?5:1):passoCarga(dir<0?v-0.001:v,ex.nome);
   v=Math.max(0,Math.round((v+dir*p)*100)/100);
   x[campo]=campo==="carga"?cIn(v):String(v);
-  const inp=btn&&btn.parentNode.querySelector("input");if(inp)inp.value=x[campo];
+  const cel=btn&&btn.closest(".cell");
+  if(cel){
+    const inp=cel.querySelector("input");if(inp)inp.value=x[campo];
+    const d=difSerie(ex,si),un=cel.querySelector(".un");
+    if(un){un.textContent=campo==="carga"?d.uC:d.uR;un.className="un "+(campo==="carga"?d.cC:d.cR)}
+    cel.classList.remove("pisca");void cel.offsetWidth;cel.classList.add("pisca");
+  }
   agendarRascunho();
 };
+(function(){
+  /* toque: um passo ao soltar o dedo (assim arrastar a série para apagar
+     não mexe no valor). Segurando: repete enquanto o dedo estiver no botão. */
+  let tSeg=null,tRep=null,alvo=null,x0=0,y0=0,repetiu=false,tocou=false;
+  const limpar=()=>{clearTimeout(tSeg);clearInterval(tRep);tSeg=tRep=null;if(alvo)alvo.classList.remove("seg");alvo=null};
+  const passo=b=>{const [ei,si,campo,dir]=b.dataset.pm.split(",");passoSerie(+ei,+si,campo,+dir,b)};
+  document.addEventListener("pointerdown",e=>{
+    const b=e.target.closest&&e.target.closest("[data-pm]");if(!b)return;
+    if(e.pointerType==="mouse"&&e.button)return;
+    e.preventDefault();limpar();alvo=b;x0=e.clientX;y0=e.clientY;repetiu=false;tocou=true;b.classList.add("seg");
+    tSeg=setTimeout(()=>{repetiu=true;passo(b);tRep=setInterval(()=>{if(alvo)passo(alvo)},140)},450);
+  });
+  document.addEventListener("pointermove",e=>{if(alvo&&Math.hypot(e.clientX-x0,e.clientY-y0)>10)limpar()});
+  document.addEventListener("pointerup",()=>{if(alvo&&!repetiu)passo(alvo);limpar()});
+  document.addEventListener("pointercancel",limpar);
+  /* o passo já foi dado pelo toque; o clique só conta se veio do teclado */
+  document.addEventListener("click",e=>{
+    const b=e.target.closest&&e.target.closest("[data-pm]");if(!b)return;
+    e.preventDefault();if(!tocou&&e.detail===0)passo(b);tocou=false;
+  });
+})();
 window.toggleSerie=(ei,si)=>{const x=UI.novo.exercicios[ei].sets[si];x.ok=!x.ok;render()};
 /* ===== arrastar a série para a direita apaga (com "Desfazer") =====
    Pedido do Lucas em 03/12/2026. Só a linha da série reage; arrasto curto
