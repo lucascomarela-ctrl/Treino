@@ -1,5 +1,11 @@
 # Changelog
 
+## 17/12/2026 · Página Dieta com fotos (publicado no oficial)
+- Aba nova **Dieta** no rodapé e atalho no Início. Meta do dia = gasto do dia (média de 14 dias do Apple Saúde, ativa + repouso, ou fórmula de Mifflin com idade, altura, peso e atividade) menos o déficit ou mais o superávit escolhido (leve, moderado, forte). Proteína e gordura em g por kg de peso (padrão por objetivo, editável); o carboidrato completa as calorias. Peso vem da aba Medidas.
+- Registrar refeição: tipo, dia e hora, até 3 fotos da mesma refeição e um texto opcional. "Calcular com IA" manda as fotos reduzidas (1024 px) para o servidor de IA do Jardim Digital (rota `refeicao`, Claude Haiku 5.5), que devolve cada alimento com gramas, medida caseira e macros (Tabela TACO), uma observação frente à meta e o que não deu para ver. Gramas editáveis (macros recalculam na hora), itens removíveis e alimento à mão.
+- Tela do dia com calorias e barras de proteína, carbo e gordura contra a meta, lista das refeições e gráfico dos últimos 7 dias.
+- Dados em `DB.dieta` (nuvem, backup e Restaurar juntam por id; apagadas não voltam). Só 1 miniatura de 160 px por refeição, guardada por 14 dias.
+
 ## 16/12/2026 · Botões − e + mais confiáveis (publicado no oficial)
 - Os botões saíram de dentro do <label> do campo: no iPhone o toque às vezes ia para o campo em vez do botão. Agora o toque nunca abre nem fecha o teclado.
 - O passo é dado ao soltar o dedo; arrastar a série para apagar ou rolar a tela começando num botão não muda o valor. Segurar o botão repete o passo.

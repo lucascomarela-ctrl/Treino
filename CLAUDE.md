@@ -59,3 +59,8 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
 - Nome escolhido: **Gnosys** (tema Magia do Caos; o Lucas trabalha com a servidora Mani). Ícone: Estrela do Caos com anilha no centro, setas em brasa, fundo grafite. Frase: "Treino é ritual.". Tom: parceiro de treino, curto, sem sermão.
 - Paleta Brasa mantida (Grafite #0E0F0D, Brasa #FF8A3D, Osso #F3F1EA, Recorde #F2C14E). Barlow Semi Condensed para marca, títulos e números.
 - 05/12/2026: publicada no oficial (`app/icones/`, manifest e head). Repo e endereço continuam "Treino". Lucas reinstala o atalho uma vez.
+
+## Dieta (17/12/2026)
+- Aba Dieta no `app/index.html` (bloco "Dieta"). Dados em `DB.dieta` {perfil, refeicoes, apagadas}; vão na nuvem e no backup (`juntarDieta`).
+- IA: rota `refeicao` do servidor de IA do Jardim Digital (`CONTAS_URL + "/refeicao"`, mesma origem github.io, sem senha). Lógica em `jardim-digital/supabase/functions/_shared/nucleo.js`.
+- Até 3 fotos por refeição (1024 px para a IA); guarda só 1 miniatura de 160 px por 14 dias.

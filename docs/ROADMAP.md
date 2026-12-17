@@ -9,6 +9,8 @@
 ## Depois — aos poucos, um ajuste por vez (a pedido)
 - [x] Marca Gnosys (nome + Estrela do Caos com anilha): aprovar no teste e levar ao oficial (ícone e nome exigem reinstalar o atalho uma vez).
 - [x] Botões − e + na carga e nas reps da tela Treino (12/12/2026).
+- [x] Página Dieta: meta de macros por objetivo e refeições por foto com IA (17/12/2026).
+- Dieta: depois de usar, ajustar porções da IA com a balança de cozinha algumas vezes e calibrar o prompt.
 - [x] Conta única do Jardim Digital abre a nuvem (05/12/2026) e "Esqueci a senha" na tela de entrar (12/12/2026).
 - Publicar o Worker e ligar o Apple Saúde (Atalho diário).
 - Leitura de laudo de bioimpedância por foto.
