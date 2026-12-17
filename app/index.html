@@ -1,4 +1,7 @@
-<!DOCTYPE html>
+  const apA={...(b.alimentosApagados||{}),...(a.alimentosApagados||{})},al={};
+  for(const [k,v] of [...Object.entries(b.alimentos||{}),...Object.entries(a.alimentos||{})]){const y=al[k];if(!y||String(v.atualizado||"")>=String(y.atualizado||""))al[k]=v}
+  for(const k in apA)if(al[k]&&String(al[k].atualizado||"")<=apA[k])delete al[k];
+alimentos:al,alimentosApagados:apA,<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -3057,7 +3060,7 @@ const ATIV_DIETA=[[1.2,"Parado"],[1.375,"Leve"],[1.55,"Moderado"],[1.725,"Alto"]
 const TIPOS_REF=["Café da manhã","Lanche da manhã","Almoço","Lanche da tarde","Pré-treino","Pós-treino","Jantar","Ceia"];
 function dietaDB(){
   if(!DB.dieta||typeof DB.dieta!=="object")DB.dieta={};
-  const d=DB.dieta;if(!Array.isArray(d.refeicoes))d.refeicoes=[];if(!Array.isArray(d.apagadas))d.apagadas=[];
+  const d=DB.dieta;if(!Array.isArray(d.refeicoes))d.refeicoes=[];if(!Array.isArray(d.apagadas))d.apagadas=[];if(!d.alimentos||typeof d.alimentos!=="object")d.alimentos={};if(!d.alimentosApagados||typeof d.alimentosApagados!=="object")d.alimentosApagados={};
   d.perfil=Object.assign({sexo:"m",idade:"",altura:"",atividade:1.55,objetivo:"deficit",ajuste:500,proteinaKg:2.2,gorduraKg:0.8,gasto:"",pesoManual:""},d.perfil||{});
   return d;
 }
@@ -3108,10 +3111,11 @@ function barraMacro(nome,cor,v,meta,u){
     <div class="bar"><i style="width:${pct}%;background:${passou?"var(--gold)":cor}"></i></div></div>`;
 }
 function vDieta(){
+  {const dd=dietaDB();if(!dd.alimentosIni){dd.alimentosIni=true;[...dd.refeicoes].sort((a,b)=>String(a.criadoEm||"").localeCompare(String(b.criadoEm||""))).forEach(r=>guardarAlimentos(r.itens||[]));if(dd.refeicoes.length)persist()}}
   const d=dietaDB(), M=metasDieta(), dia=UI.dietaDia||todayISO(), T=totalDia(dia), refs=refeicoesDoDia(dia), hoje=todayISO();
   const ob=OBJ_DIETA[d.perfil.objetivo]||OBJ_DIETA.manter;
   let h=`<div class="ch" style="align-items:flex-end"><div><h1>Dieta</h1><div class="sub">${M?`${ob.n}${M.aj?` de ${Math.abs(M.aj)} kcal`:""} · meta ${milharD(M.kcal)} kcal`:"Defina sua meta para começar"}</div></div>
-    <button class="btn-g btn-sm" style="min-height:42px" onclick="dietaMetas()">Metas</button></div>`;
+    <div style="display:flex;gap:6px"><button class="btn-g btn-sm" style="min-height:42px" onclick="dietaAlimentos()">Alimentos</button><button class="btn-g btn-sm" style="min-height:42px" onclick="dietaMetas()">Metas</button></div></div>`;
   /* dia */
   const rot=dia===hoje?"Hoje":dia===isoD(Date.now()-DAY)?"Ontem":brDate(dia);
   h+=`<div class="row" style="align-items:center;margin-top:12px;gap:6px">
@@ -3248,6 +3252,7 @@ function corpoRef(){
   <div class="chips scroll" style="flex-wrap:nowrap;overflow-x:auto;margin-top:12px">${TIPOS_REF.map(t=>`<button type="button" class="chip${R.tipo===t?" on":""}" style="flex:none" onclick="REF.tipo='${t}';refRedesenha()">${t}</button>`).join("")}</div>
   <div class="row" style="margin-top:4px"><div><label class="lbl" for="rf-dt">Dia</label><input id="rf-dt" type="date" value="${R.data}" max="${todayISO()}" onchange="REF.data=this.value||REF.data"></div>
     <div><label class="lbl" for="rf-hr">Hora</label><input id="rf-hr" type="time" value="${esc(R.hora||"")}" onchange="REF.hora=this.value"></div></div>
+  ${htmlMeus()}
   <span class="lbl">Fotos (até 3 da mesma refeição)</span>
   <div style="display:flex;gap:8px">${fotos.map((f,i)=>`<div style="position:relative;width:88px;height:88px"><img src="${f}" alt="Foto ${i+1}" style="width:88px;height:88px;border-radius:14px;object-fit:cover">
       ${R.grandes.length?`<button aria-label="Tirar foto ${i+1}" onclick="refTirarFoto(${i})" style="position:absolute;top:-8px;right:-8px;width:32px;height:32px;min-height:32px;padding:0;border-radius:99px;background:var(--card3);display:flex;align-items:center;justify-content:center">✕</button>`:""}</div>`).join("")}
@@ -3278,7 +3283,7 @@ window.refTirarFoto=i=>{REF.grandes.splice(i,1);if(i===0)REF.capa=null;refRedese
 window.refTirar=i=>{REF.itens.splice(i,1);refRedesenha()};
 window.refGramas=(i,v)=>{const x=REF.itens[i],g=num(v);if(!(g>=0))return;
   const b=x.base||(x.base={g:x.g||100,kcal:x.kcal,p:x.p,c:x.c,f:x.f,fib:x.fib||0});const k=b.g>0?g/b.g:0;
-  Object.assign(x,{g,kcal:b.kcal*k,p:b.p*k,c:b.c*k,f:b.f*k,fib:b.fib*k});
+  if(g!==b.g)x.medida="";Object.assign(x,{g,kcal:b.kcal*k,p:b.p*k,c:b.c*k,f:b.f*k,fib:b.fib*k});
   const el=$("#ri-"+i);if(el)el.textContent=linhaItem(x);const t=$("#ref-tot");if(t)t.outerHTML=htmlTotRef()};
 window.refAddItem=()=>{REF.itens.push({nome:"",g:100,medida:"",kcal:0,p:0,c:0,f:0,fib:0,manual:true});refRedesenha();setTimeout(()=>{const l=document.querySelectorAll("#rf-itens input[aria-label=Alimento]");const u=l[l.length-1];if(u){u.focus();u.scrollIntoView({block:"center"})}},50)};
 window.refCampo=(i,k,v)=>{const x=REF.itens[i],n=num(v);x[k]=n>=0?n:0;delete x.base;const t=$("#ref-tot");if(t)t.outerHTML=htmlTotRef()};
@@ -3308,6 +3313,7 @@ function refSalvar(){
     itens:R.itens.map(x=>({nome:String(x.nome||"").trim()||"Alimento",g:r0(x.g),medida:x.medida||"",kcal:r0(x.kcal),p:Math.round(x.p*10)/10,c:Math.round(x.c*10)/10,f:Math.round(x.f*10)/10,fib:Math.round((x.fib||0)*10)/10,...(x.conf?{conf:x.conf}:{})})),
     fotos:R.capa?[R.capa]:(R.grandes.length?[]:(R.fotos||[])),nota:R.nota||"",obs:R.obs||"",duvidas:R.duvidas||"",ia:!!R.ia,criadoEm:R.criadoEm||new Date().toISOString(),editadoEm:new Date().toISOString()};
   const i=d.refeicoes.findIndex(x=>x.id===R.id);if(i>=0)d.refeicoes[i]=reg;else d.refeicoes.push(reg);
+  guardarAlimentos(reg.itens);
   registrarUso(R.novo?"dieta_salvar":"dieta_editar",{itens:reg.itens.length});
   closeModal();REF=null;UI.dietaDia=reg.data;salvarDieta();render();
   const M=metasDieta(),T=totalDia(reg.data);
@@ -3320,6 +3326,41 @@ function refApagar(){
     {label:"Cancelar",cls:"btn-g",esc:true,fn:()=>abrirRef()}]);
 }
 window.refSalvar=refSalvar;
+/* ---------- Meus alimentos (17/12/2026) ----------
+   Todo alimento salvo numa refeição (vindo da foto, da IA ou à mão) fica guardado em DB.dieta.alimentos com os
+   macros por 100 g e a última quantidade usada. Na próxima vez basta escolher e informar as gramas, sem foto.
+   Mesmo nome = mesmo alimento (sem acento e maiúsculas); o valor mais recente substitui o anterior. */
+const chaveAl=n=>String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+function guardarAlimentos(itens){
+  const A=dietaDB().alimentos, agora=new Date().toISOString();
+  for(const x of itens){const g=+x.g||0,k=chaveAl(x.nome);if(!k||!(g>0))continue;
+    const f=100/g, ant=A[k]||{};
+    A[k]={nome:String(x.nome).trim(),por100:{kcal:x.kcal*f,p:x.p*f,c:x.c*f,f:x.f*f,fib:(x.fib||0)*f},ultimoG:g,medida:x.medida||ant.medida||"",usos:(ant.usos||0)+1,atualizado:agora}}
+}
+function listaAlimentos(busca){
+  const q=chaveAl(busca), A=dietaDB().alimentos;
+  return Object.entries(A).filter(([k])=>!q||k.includes(q)).sort((a,b)=>(b[1].usos||0)-(a[1].usos||0)||String(b[1].atualizado).localeCompare(String(a[1].atualizado))).map(([k,v])=>({k,...v}));
+}
+const itemDoAlimento=(a,g)=>{const k=g/100,p=a.por100;return{nome:a.nome,g,medida:a.medida&&g===a.ultimoG?a.medida:"",kcal:p.kcal*k,p:p.p*k,c:p.c*k,f:p.f*k,fib:(p.fib||0)*k,conf:"alta",deMeus:true}};
+function htmlMeus(){
+  const n=Object.keys(dietaDB().alimentos).length;if(!n)return"";
+  const l=listaAlimentos(REF.buscaAl||"").slice(0,REF.buscaAl?12:8);
+  return`<span class="lbl">Meus alimentos (${n}) · toque e informe as gramas</span>
+    <input id="rf-busca" type="search" placeholder="Buscar: whey, creatina, arroz…" value="${esc(REF.buscaAl||"")}" oninput="REF.buscaAl=this.value;refMeus()" autocomplete="off" enterkeyhint="search">
+    <div class="chips" id="rf-meus">${l.map(a=>`<button type="button" class="chip" onclick="refUsarAl('${a.k.replace(/'/g,"\\'")}')">${esc(a.nome)} <small>${r0(a.ultimoG)} g</small></button>`).join("")||`<span class="sub">Nada com esse nome ainda.</span>`}</div>`;
+}
+window.refMeus=()=>{const el=$("#rf-meus");if(!el)return;const t=document.createElement("div");t.innerHTML=htmlMeus();const n=t.querySelector("#rf-meus");if(n)el.innerHTML=n.innerHTML};
+window.refUsarAl=k=>{const a=dietaDB().alimentos[k];if(!a)return;REF.itens.push(itemDoAlimento(a,r0(a.ultimoG)||100));REF.buscaAl="";refRedesenha();
+  setTimeout(()=>{const l=document.querySelectorAll("#rf-itens input[inputmode=decimal][aria-label^=Gramas]");const u=l[l.length-1];if(u){u.scrollIntoView({block:"center"});u.focus();u.select()}},60)};
+/* lista para conferir e apagar */
+window.dietaAlimentos=()=>{
+  const l=listaAlimentos("");
+  openModal(`<h2>Meus alimentos</h2><div class="sub" style="line-height:1.5">Guardados das refeições que você salvou. Valores por 100 g. Para corrigir um, lance de novo numa refeição com o mesmo nome: o mais recente vale.</div>
+    <div id="al-lista">${l.length?l.map(a=>`<div class="mrow"><span style="color:var(--tx);min-width:0"><b style="font-size:14.5px">${esc(a.nome)}</b><br><small class="d" style="color:var(--dim);font-size:13px">${r0(a.por100.kcal)} kcal · P ${fmt1(a.por100.p)} · C ${fmt1(a.por100.c)} · G ${fmt1(a.por100.f)} · último ${r0(a.ultimoG)} g</small></span>
+      <button class="ib" aria-label="Apagar ${esc(a.nome)}" onclick="dietaApagarAl('${a.k.replace(/'/g,"\\'")}')">${ic("trash",18)}</button></div>`).join(""):`<div class="empty">Ainda vazio. Salve uma refeição e os alimentos dela aparecem aqui.</div>`}</div>`,
+    [{label:"Fechar",cls:"btn-g",esc:true}]);
+};
+window.dietaApagarAl=k=>{const A=dietaDB().alimentos,a=A[k];if(!a)return;delete A[k];const ap=dietaDB().alimentosApagados;ap[k]=new Date().toISOString();salvarDieta();dietaAlimentos();flash(`${a.nome} saiu da lista`)};
 /* juntar com a nuvem ou com um backup: refeições por id (a mais recente fica), apagadas não voltam */
 function juntarDieta(a,b){
   if(!a)return b||undefined;if(!b)return a;

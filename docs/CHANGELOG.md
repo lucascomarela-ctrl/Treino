@@ -1,5 +1,11 @@
 # Changelog
 
+## 17/12/2026 · Dieta: meus alimentos (publicado no oficial)
+- Todo alimento salvo numa refeição (da foto, da IA ou à mão) fica guardado em "Meus alimentos" com os macros por 100 g e a última quantidade. As refeições já lançadas entram na lista na primeira abertura.
+- Na refeição, campo de busca e atalhos dos mais usados: toque no alimento, informe as gramas e pronto, sem foto (ex.: whey, creatina). Os macros são recalculados pelas gramas.
+- Botão **Alimentos** no topo da Dieta lista o que está guardado (por 100 g) e permite apagar. Mesmo nome = mesmo alimento; o lançamento mais recente atualiza os valores. Junta com a nuvem e com o backup.
+- Ao mudar as gramas, a medida caseira some (deixava de valer).
+
 ## 17/12/2026 · Dieta: saldo semanal (publicado no oficial)
 - Cartão **Semana** (segunda a domingo) na aba Dieta: saldo até ontem (kcal abaixo ou acima da meta), média por dia para fechar a semana na meta nos dias que faltam (hoje incluso), gráfico de seg a dom com a diferença de cada dia fechado, total da semana contra 7 × meta e proteína média.
 - No cartão do dia, quando o saldo da semana muda a conta: "Pelo saldo da semana, hoje cabem X kcal".
