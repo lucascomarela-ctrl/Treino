@@ -1,5 +1,9 @@
 # Changelog
 
+## 17/12/2026 · Dieta: repetir refeição (publicado no oficial)
+- Na refeição nova, "Repetir uma refeição anterior" lista as últimas refeições salvas sem repetir o mesmo prato (as do mesmo tipo primeiro, "Ver mais" para até 30). Um toque copia alimentos, gramas e miniatura; dá para ajustar antes de salvar.
+- Refeição aberta ganhou o botão **Repetir hoje**: cria uma cópia com a data de hoje e a hora atual.
+
 ## 17/12/2026 · Dieta: meus alimentos (publicado no oficial)
 - Todo alimento salvo numa refeição (da foto, da IA ou à mão) fica guardado em "Meus alimentos" com os macros por 100 g e a última quantidade. As refeições já lançadas entram na lista na primeira abertura.
 - Na refeição, campo de busca e atalhos dos mais usados: toque no alimento, informe as gramas e pronto, sem foto (ex.: whey, creatina). Os macros são recalculados pelas gramas.
