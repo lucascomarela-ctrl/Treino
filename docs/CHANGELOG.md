@@ -1,5 +1,10 @@
 # Changelog
 
+## 17/12/2026 · Dieta: saldo semanal (publicado no oficial)
+- Cartão **Semana** (segunda a domingo) na aba Dieta: saldo até ontem (kcal abaixo ou acima da meta), média por dia para fechar a semana na meta nos dias que faltam (hoje incluso), gráfico de seg a dom com a diferença de cada dia fechado, total da semana contra 7 × meta e proteína média.
+- No cartão do dia, quando o saldo da semana muda a conta: "Pelo saldo da semana, hoje cabem X kcal".
+- Dia passado sem registro conta como na meta (não vira saldo). Se compensar tudo ficar abaixo de 80% da meta, aparece aviso para não apertar demais. Semana passada mostra "Semana fechada" com o saldo final.
+
 ## 17/12/2026 · Página Dieta com fotos (publicado no oficial)
 - Aba nova **Dieta** no rodapé e atalho no Início. Meta do dia = gasto do dia (média de 14 dias do Apple Saúde, ativa + repouso, ou fórmula de Mifflin com idade, altura, peso e atividade) menos o déficit ou mais o superávit escolhido (leve, moderado, forte). Proteína e gordura em g por kg de peso (padrão por objetivo, editável); o carboidrato completa as calorias. Peso vem da aba Medidas.
 - Registrar refeição: tipo, dia e hora, até 3 fotos da mesma refeição e um texto opcional. "Calcular com IA" manda as fotos reduzidas (1024 px) para o servidor de IA do Jardim Digital (rota `refeicao`, Claude Haiku 5.5), que devolve cada alimento com gramas, medida caseira e macros (Tabela TACO), uma observação frente à meta e o que não deu para ver. Gramas editáveis (macros recalculam na hora), itens removíveis e alimento à mão.
