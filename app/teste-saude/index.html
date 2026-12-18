@@ -249,7 +249,7 @@ body.prog #app{padding-top:14px}
   -webkit-tap-highlight-color:transparent;touch-action:manipulation;z-index:1;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .pmb.m{left:0}.pmb.p{right:0}
 .pmb::after{content:"";position:absolute;top:-4px;bottom:-4px;width:6px}.pmb.m::after{left:-5px}.pmb.p::after{right:-5px}
-.pmb.seg,.pmb:active{color:var(--acc);background:rgba(255,138,61,.12)}
+.pmb:active{color:var(--acc);background:rgba(255,138,61,.12)}
 .chk{width:48px;height:48px;min-height:48px;padding:0;border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--faint)}
 .chk.on{background:var(--green);border-color:var(--green);color:#0B1F12}
 .setrow.ok .sn{background:var(--green-soft);color:var(--up)}
@@ -1498,7 +1498,7 @@ function difSerie(ex,si,refEf){
 }
 /* botões − e + da série: reps de 1 em 1 (tempo de 5 em 5 s); carga com passo
    proporcional ao valor. Descendo, vale o passo da faixa de baixo (100 → 95).
-   Segurar o botão repete. Os botões ficam fora de <label> e não pegam foco,
+   Os botões ficam fora de <label> e não pegam foco,
    então o teclado não abre nem fecha ao tocar neles (iPhone).             */
 const passoCarga=(v,nome)=>/\[barras\]/i.test(String(nome||""))?1:v<10?1:v<30?2.5:v<100?5:10;
 window.passoSerie=(ei,si,campo,dir,btn)=>{
@@ -1522,24 +1522,15 @@ window.passoSerie=(ei,si,campo,dir,btn)=>{
   agendarRascunho();
 };
 (function(){
-  /* toque: um passo ao soltar o dedo (assim arrastar a série para apagar
-     não mexe no valor). Segurando: repete enquanto o dedo estiver no botão. */
-  let tSeg=null,tRep=null,alvo=null,x0=0,y0=0,repetiu=false,tocou=false;
-  const limpar=()=>{clearTimeout(tSeg);clearInterval(tRep);tSeg=tRep=null;if(alvo)alvo.classList.remove("seg");alvo=null};
-  const passo=b=>{const [ei,si,campo,dir]=b.dataset.pm.split(",");passoSerie(+ei,+si,campo,+dir,b)};
-  document.addEventListener("pointerdown",e=>{
-    const b=e.target.closest&&e.target.closest("[data-pm]");if(!b)return;
-    if(e.pointerType==="mouse"&&e.button)return;
-    e.preventDefault();limpar();alvo=b;x0=e.clientX;y0=e.clientY;repetiu=false;tocou=true;b.classList.add("seg");
-    tSeg=setTimeout(()=>{repetiu=true;passo(b);tRep=setInterval(()=>{if(alvo)passo(alvo)},140)},450);
-  });
-  document.addEventListener("pointermove",e=>{if(alvo&&Math.hypot(e.clientX-x0,e.clientY-y0)>10)limpar()});
-  document.addEventListener("pointerup",()=>{if(alvo&&!repetiu)passo(alvo);limpar()});
-  document.addEventListener("pointercancel",limpar);
-  /* o passo já foi dado pelo toque; o clique só conta se veio do teclado */
+  /* Um passo por toque, no evento "click": o iPhone não dispara click quando
+     o dedo rola a tela ou arrasta a série, então não há passo fantasma.
+     Sem "segurar para repetir" (18/12: a repetição disparava sozinha).
+     O pointerdown só impede o botão de roubar o foco (teclado fica como está). */
+  document.addEventListener("pointerdown",e=>{if(e.target.closest&&e.target.closest("[data-pm]"))e.preventDefault()});
   document.addEventListener("click",e=>{
     const b=e.target.closest&&e.target.closest("[data-pm]");if(!b)return;
-    e.preventDefault();if(!tocou&&e.detail===0)passo(b);tocou=false;
+    e.preventDefault();
+    const [ei,si,campo,dir]=b.dataset.pm.split(",");passoSerie(+ei,+si,campo,+dir,b);
   });
 })();
 window.toggleSerie=(ei,si)=>{const x=UI.novo.exercicios[ei].sets[si];x.ok=!x.ok;render()};

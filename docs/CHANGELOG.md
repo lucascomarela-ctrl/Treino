@@ -1,5 +1,9 @@
 # Changelog
 
+## 18/12/2026 · Botões − e + sem disparo sozinho (publicado no oficial)
+- O Lucas viu o − disparar sozinho duas vezes. Causa provável: a repetição ao segurar dependia de o iPhone avisar que o dedo saiu; quando o aviso se perdia (ou o dedo parava um instante antes de rolar a tela), a repetição seguia sozinha.
+- Tirado o "segurar para repetir". Agora é um passo por toque, no clique: rolar a tela ou arrastar a série começando num botão não muda nada.
+
 ## 18/12/2026 · Dieta: janela da refeição fecha fácil e foto em cima (publicado no oficial)
 - Todas as folhas (janelas que sobem de baixo) fecham ao arrastar para baixo pelo topo, como o tracinho sugeria. Só quando a folha está no começo da rolagem; campos de texto e fileiras de chips não disparam.
 - Janela da refeição ganhou um ✕ no topo (o Fechar ficava lá embaixo, depois da lista).
