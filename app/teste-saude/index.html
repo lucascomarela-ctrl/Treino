@@ -564,6 +564,18 @@ window.modalAcao=i=>{
   if(!(a&&a.manter))closeModal(); /* manter: a ação decide quando fechar (ex.: login mostra o erro no próprio modal) */
   if(a&&a.fn)a.fn();
 };
+/* 18/12/2026: arrastar a folha para baixo fecha (o tracinho no topo sugeria isso e não fazia nada).
+   Só quando a folha está no topo da rolagem e o gesto é mais vertical que horizontal. Fecha como "Cancelar/Fechar". */
+(()=>{let g=null;
+  document.addEventListener("touchstart",e=>{const m=e.target.closest&&e.target.closest("#modal .modal"),t=e.touches[0];
+    g=m&&t&&m.scrollTop<=0&&!e.target.closest("input,textarea,select,.chips.scroll")?{m,y:t.clientY,x:t.clientX,dy:0,ok:null}:null},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!g)return;const t=e.touches[0],dy=t.clientY-g.y,dx=t.clientX-g.x;
+    if(g.ok===null&&(Math.abs(dy)>8||Math.abs(dx)>8))g.ok=dy>0&&Math.abs(dy)>Math.abs(dx)&&g.m.scrollTop<=0;
+    if(!g.ok)return;g.dy=Math.max(0,dy);g.m.style.transition="none";g.m.style.transform=`translateY(${g.dy}px)`;if(e.cancelable)e.preventDefault()},{passive:false});
+  document.addEventListener("touchend",()=>{if(!g)return;const q=g;g=null;if(!q.ok)return;
+    q.m.style.transition="transform .18s ease";
+    if(q.dy>110&&MODAL&&MODAL.acoes.some(a=>a.esc)){q.m.style.transform="translateY(100%)";setTimeout(()=>modalAcao(-1),150)}else q.m.style.transform=""},{passive:true});
+})();
 
 /* ==================== registro de uso (só no aparelho) ====================
    Guarda como o app é usado, para orientar melhorias futuras: aberturas,
@@ -3247,12 +3259,10 @@ function htmlTotRef(){const s=somaItens(REF.itens);return REF.itens.length?`<div
   <div class="sub d" style="font-size:14px">Proteína ${r0(s.p)} g · Carbo ${r0(s.c)} g · Gordura ${r0(s.f)} g</div></div>`:""}
 function corpoRef(){
   const R=REF, fotos=R.grandes.length?R.grandes:R.fotos;
-  return`<h2>${R.novo?"Nova refeição":"Refeição"}</h2>
+  return`<div class="ch" style="align-items:center"><h2>${R.novo?"Nova refeição":"Refeição"}</h2><button class="ib bx" aria-label="Fechar" onclick="modalAcao(-1)" style="width:44px;height:44px;font-size:18px">✕</button></div>
   <div class="chips scroll" style="flex-wrap:nowrap;overflow-x:auto;margin-top:12px">${TIPOS_REF.map(t=>`<button type="button" class="chip${R.tipo===t?" on":""}" style="flex:none" onclick="REF.tipo='${t}';refRedesenha()">${t}</button>`).join("")}</div>
   <div class="row" style="margin-top:4px"><div><label class="lbl" for="rf-dt">Dia</label><input id="rf-dt" type="date" value="${R.data}" max="${todayISO()}" onchange="REF.data=this.value||REF.data"></div>
     <div><label class="lbl" for="rf-hr">Hora</label><input id="rf-hr" type="time" value="${esc(R.hora||"")}" onchange="REF.hora=this.value"></div></div>
-  ${htmlRepetir()}
-  ${htmlMeus()}
   <span class="lbl">Fotos (até 3 da mesma refeição)</span>
   <div style="display:flex;gap:8px">${fotos.map((f,i)=>`<div style="position:relative;width:88px;height:88px"><img src="${f}" alt="Foto ${i+1}" style="width:88px;height:88px;border-radius:14px;object-fit:cover">
       ${R.grandes.length?`<button aria-label="Tirar foto ${i+1}" onclick="refTirarFoto(${i})" style="position:absolute;top:-8px;right:-8px;width:32px;height:32px;min-height:32px;padding:0;border-radius:99px;background:var(--card3);display:flex;align-items:center;justify-content:center">✕</button>`:""}</div>`).join("")}
@@ -3264,7 +3274,9 @@ function corpoRef(){
   <button class="btn-o btn-w" id="rf-ia" style="min-height:50px" onclick="refAnalisar()">${ic("spark",18,2.2)}${R.itens.length?"Analisar de novo com IA":"Calcular com IA"}</button>
   <div id="rf-msg" class="sub" role="status" style="min-height:18px;margin-top:8px;line-height:1.45">${R.obs?esc(R.obs):""}${R.duvidas?`<br><span style="color:var(--gold-tx)">${esc(R.duvidas)}</span>`:""}</div>
   <div id="rf-itens">${htmlItens()}</div>${htmlTotRef()}
-  <button class="btn-g btn-w btn-sm" style="min-height:44px" onclick="refAddItem()">${ic("plus",16,2.4)}Adicionar alimento à mão</button>`;
+  <button class="btn-g btn-w btn-sm" style="min-height:44px" onclick="refAddItem()">${ic("plus",16,2.4)}Adicionar alimento à mão</button>
+  ${htmlRepetir()}
+  ${htmlMeus()}`;
 }
 function abrirRef(){
   const acoes=[{label:"Salvar refeição",cls:"btn-p",manter:true,fn:refSalvar},{label:"Fechar",cls:"btn-g",esc:true}];

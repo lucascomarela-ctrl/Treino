@@ -1,5 +1,10 @@
 # Changelog
 
+## 18/12/2026 · Dieta: janela da refeição fecha fácil e foto em cima (publicado no oficial)
+- Todas as folhas (janelas que sobem de baixo) fecham ao arrastar para baixo pelo topo, como o tracinho sugeria. Só quando a folha está no começo da rolagem; campos de texto e fileiras de chips não disparam.
+- Janela da refeição ganhou um ✕ no topo (o Fechar ficava lá embaixo, depois da lista).
+- Ordem nova da refeição: tipo, dia e hora, fotos, detalhes, Calcular com IA e alimentos; "Repetir uma refeição anterior" e "Meus alimentos" vão para o fim.
+
 ## 17/12/2026 · Dieta: repetir refeição (publicado no oficial)
 - Na refeição nova, "Repetir uma refeição anterior" lista as últimas refeições salvas sem repetir o mesmo prato (as do mesmo tipo primeiro, "Ver mais" para até 30). Um toque copia alimentos, gramas e miniatura; dá para ajustar antes de salvar.
 - Refeição aberta ganhou o botão **Repetir hoje**: cria uma cópia com a data de hoje e a hora atual.
