@@ -28,6 +28,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Carimba a versão (commit) no app e no versao.json: o app compara os dois ao abrir e recarrega sozinho
+      - name: Versão do app
+        run: |
+          V="${GITHUB_SHA}"
+          sed -i "s/const VERSAO_APP=\"__VERSAO__\"/const VERSAO_APP=\"$V\"/" app/index.html
+          printf '{"v":"%s"}\n' "$V" > app/versao.json
+          grep -c "VERSAO_APP=\"$V\"" app/index.html
       - uses: actions/upload-pages-artifact@v3
         with: { path: app }
       - id: pub

@@ -3433,6 +3433,24 @@ function render(){
 const RASC_REC=carregarRascunho();
 const UI_REC=carregarEstadoUI();
 if(!UI_REC)TAB=RASC_REC?"treino":"inicio";
+/* ================= atualização automática (20/12/2026) =================
+   O GitHub Pages deixa o iPhone usar a cópia guardada por até 10 min, e o ícone da Tela de Início às vezes
+   segura mais. O workflow grava o código da publicação em VERSAO_APP e em versao.json; ao abrir ou voltar
+   ao app, ele confere o versao.json sem cache e, se houver versão nova, recarrega sozinho (no máx. 1 vez por versão).
+   Os dados estão salvos no aparelho e o treino em andamento fica no rascunho, então nada se perde. */
+const VERSAO_APP="__VERSAO__";
+async function conferirVersaoApp(){
+  if(VERSAO_APP.startsWith("__")||/access_token=/.test(location.hash||""))return;
+  try{const r=await fetch("versao.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=String((await r.json()).v||"");
+    if(!v||v===VERSAO_APP)return;
+    const k="treino-recarregou-"+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");
+    if(NUV.sujo)await Promise.race([enviarNuvem(),new Promise(ok=>setTimeout(ok,2500))]);
+    location.replace(location.pathname+"?v="+v.slice(0,7));
+  }catch(e){}
+}
+setTimeout(conferirVersaoApp,1500);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")setTimeout(conferirVersaoApp,800)});
+
 USO.aberturas++;registrarUso("app_aberto",{aba:TAB,retomou:UI_REC,rascunho:RASC_REC});
 window.render=render;window.UI=UI;window.importFile=importFile;window.enviarParaClaude=enviarParaClaude;window.download=download;window.exportPayload=exportPayload;window.todayISO=todayISO;window.normNome=normNome;window.closeModal=closeModal;window.esc=esc;
 render();

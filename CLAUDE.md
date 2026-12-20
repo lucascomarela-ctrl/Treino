@@ -17,7 +17,7 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
 - O app é HTML + JS puro, sem build, sem npm. Bibliotecas externas só via CDN com versão fixa.
 - Publicar = commit na `main`; o workflow `.github/workflows/deploy.yml` sobe `app/` no GitHub Pages.
   O endereço continua `https://lucascomarela-ctrl.github.io/Treino/` (mesma origem: os dados do iPhone não se perdem).
-- Depois de publicar, abrir o app com `?v=` e um número maior que o anterior para limpar o cache do iPhone.
+- Depois de publicar, abrir o app com `?v=` e um número maior que o anterior para limpar o cache do iPhone. Desde 20/12/2026 o app se atualiza sozinho (`VERSAO_APP` carimbado pelo workflow + `versao.json`); o `?v=` só é preciso para a versão em que o carimbo entrou.
 - Chaves de API **nunca** no front. Tudo que precisa de chave passa pelo Worker.
 - Mobile first: testar a 390 × 844 (iPhone). Alvos de toque ≥ 44 px. Campos com fonte ≥ 16 px.
 - Ao terminar um ajuste: anotar no `docs/CHANGELOG.md` e atualizar o `docs/ROADMAP.md`.

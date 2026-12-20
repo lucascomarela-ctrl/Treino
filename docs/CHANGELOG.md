@@ -1,5 +1,8 @@
 # Changelog
 
+## 20/12/2026 · App se atualiza sozinho (publicado no oficial)
+- O workflow carimba o commit em `VERSAO_APP` (no `app/index.html`) e em `app/versao.json`. Ao abrir ou voltar ao app, ele busca o `versao.json` sem cache; se a publicação for mais nova, recarrega sozinho (uma vez por versão, depois de subir o que estiver pendente para a nuvem). Não precisa mais do `?v=` no endereço.
+
 ## 20/12/2026 · Dieta: calorias coerentes com os macros (publicado no oficial)
 - As calorias de cada alimento passam a ser calculadas pelos macros (4 kcal/g de proteína e carbo, 9 kcal/g de gordura). A IA às vezes mandava kcal fora dessa conta e a barra de calorias enchia antes das de macros. Vale também para as refeições já salvas e para Meus alimentos.
 - Alimento lançado só com kcal (sem macros) continua contando nas calorias; o cartão do dia avisa quantas kcal estão nessa situação.
