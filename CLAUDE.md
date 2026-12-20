@@ -63,7 +63,7 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
 ## Dieta (17/12/2026)
 - Aba Dieta no `app/index.html` (bloco "Dieta"). Dados em `DB.dieta` {perfil, refeicoes, apagadas}; vão na nuvem e no backup (`juntarDieta`).
 - IA: rota `refeicao` do servidor de IA do Jardim Digital (`CONTAS_URL + "/refeicao"`, mesma origem github.io, sem senha). Lógica em `jardim-digital/supabase/functions/_shared/nucleo.js`.
-- Até 3 fotos por refeição (1024 px para a IA); guarda só 1 miniatura de 160 px por 14 dias.
+- Até 3 fotos por refeição (1024 px para a IA); guarda só 1 foto de 360 px por 14 dias (vai para a IA ao reanalisar; tocar amplia).
 - Saldo semanal (seg a dom, `semanaDieta`/`cartaoSemana`): o que vale é fechar a semana em 7 × meta; dia passado sem registro conta como na meta.
 - Meus alimentos: `DB.dieta.alimentos` {chave sem acento: {nome, por100, ultimoG, medida, usos, atualizado}}, gravados em `refSalvar` (`guardarAlimentos`); apagados em `alimentosApagados` (data) para não voltarem da nuvem.
 - Repetir refeição: `refeicoesParaRepetir`/`copiarRefeicao` (refeição nova) e "Repetir hoje" na refeição aberta. Não há lista separada: usa `DB.dieta.refeicoes`.

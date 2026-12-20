@@ -1,5 +1,10 @@
 # Changelog
 
+## 20/12/2026 · Dieta: foto salva vai para a IA e foto ampliada (publicado no oficial)
+- Ao abrir uma refeição já salva e tocar em "Calcular com IA", a foto guardada agora vai junto (antes só iam fotos novas e a IA respondia que não recebeu foto).
+- A foto guardada por refeição passou de 160 px para 360 px, para a IA conseguir ler rótulos e para ampliar.
+- Tocar na foto da refeição abre em tela cheia; tocar de novo aproxima (arraste para ver), ✕ ou tocar fora fecha.
+
 ## 20/12/2026 · Dieta: g/kg nas barras de macros (publicado no oficial)
 - Ao lado de Proteína, Carboidrato e Gordura, em cinza discreto: quanto já foi consumido e a meta em gramas por kg de peso (ex.: "2,0 de 2,2 g/kg"). Peso de Medidas ou o digitado em Metas.
 

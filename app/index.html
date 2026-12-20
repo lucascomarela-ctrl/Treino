@@ -3259,7 +3259,7 @@ function corpoRef(){
   <div class="row" style="margin-top:4px"><div><label class="lbl" for="rf-dt">Dia</label><input id="rf-dt" type="date" value="${R.data}" max="${todayISO()}" onchange="REF.data=this.value||REF.data"></div>
     <div><label class="lbl" for="rf-hr">Hora</label><input id="rf-hr" type="time" value="${esc(R.hora||"")}" onchange="REF.hora=this.value"></div></div>
   <span class="lbl">Fotos (até 3 da mesma refeição)</span>
-  <div style="display:flex;gap:8px">${fotos.map((f,i)=>`<div style="position:relative;width:88px;height:88px"><img src="${f}" alt="Foto ${i+1}" style="width:88px;height:88px;border-radius:14px;object-fit:cover">
+  <div style="display:flex;gap:8px">${fotos.map((f,i)=>`<div style="position:relative;width:88px;height:88px"><img src="${f}" alt="Foto ${i+1}" onclick="verFotoDieta('${R.grandes.length?"g":"f"}',${i})" style="cursor:zoom-in;width:88px;height:88px;border-radius:14px;object-fit:cover">
       ${R.grandes.length?`<button aria-label="Tirar foto ${i+1}" onclick="refTirarFoto(${i})" style="position:absolute;top:-8px;right:-8px;width:32px;height:32px;min-height:32px;padding:0;border-radius:99px;background:var(--card3);display:flex;align-items:center;justify-content:center">✕</button>`:""}</div>`).join("")}
     ${R.grandes.length<3&&(R.novo||R.grandes.length)?`<button class="btn-dash" style="width:88px;height:88px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12.5px" onclick="document.getElementById('rf-file').click()">${ic("plus",20,2.4)}Foto</button>`:""}
     ${!R.novo&&!R.grandes.length?`<button class="btn-dash" style="width:88px;height:88px;border-radius:14px;font-size:12.5px" onclick="document.getElementById('rf-file').click()">Novas fotos</button>`:""}</div>
@@ -3283,9 +3283,18 @@ window.refRedesenha=()=>{const b=$("#refbox");if(b)b.innerHTML=corpoRef()};
 window.refFotos=async files=>{
   const lista=[...(files||[])].slice(0,3-REF.grandes.length);if(!lista.length){flash("Até 3 fotos por refeição");return}
   const m=$("#rf-msg");if(m)m.textContent="Preparando as fotos…";
-  try{for(const f of lista){const im=await carregarImg(f);REF.grandes.push(reduzir(im,1024,0.8));if(REF.grandes.length===1)REF.capa=reduzir(im,160,0.6)}}
+  try{for(const f of lista){const im=await carregarImg(f);REF.grandes.push(reduzir(im,1024,0.8));if(REF.grandes.length===1)REF.capa=reduzir(im,360,0.65)}}
   catch(e){flash("Não consegui abrir uma das fotos")}
   refRedesenha();
+};
+/* ampliar a foto da refeição (20/12/2026): tela cheia; tocar na foto aproxima e afasta (arrastar para ver), ✕ ou tocar fora fecha */
+window.verFotoDieta=(qual,i)=>{const src=(qual==="g"?REF.grandes:REF.fotos||[])[i];if(!src)return;
+  const o=document.createElement("div");o.id="zoomfoto";
+  o.style.cssText="position:fixed;inset:0;z-index:90;background:rgba(5,6,5,.96);overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:center;justify-content:center";
+  o.innerHTML=`<img src="${src}" alt="Foto ${i+1}" style="width:100%;max-width:none;height:auto;display:block;margin:auto"><button aria-label="Fechar foto" style="position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:44px;height:44px;border-radius:99px;background:var(--card2);font-size:18px;padding:0">✕</button>`;
+  const im=o.querySelector("img");let perto=false;
+  im.onclick=e=>{e.stopPropagation();perto=!perto;o.style.alignItems=perto?"flex-start":"center";o.style.justifyContent=perto?"flex-start":"center";im.style.width=perto?"260%":"100%";if(perto){o.scrollLeft=(o.scrollWidth-o.clientWidth)/2;o.scrollTop=(o.scrollHeight-o.clientHeight)/2}};
+  o.onclick=()=>o.remove();document.body.appendChild(o);
 };
 window.refTirarFoto=i=>{REF.grandes.splice(i,1);if(i===0)REF.capa=null;refRedesenha()};
 window.refTirar=i=>{REF.itens.splice(i,1);refRedesenha()};
@@ -3296,12 +3305,12 @@ window.refGramas=(i,v)=>{const x=REF.itens[i],g=num(v);if(!(g>=0))return;
 window.refAddItem=()=>{REF.itens.push({nome:"",g:100,medida:"",kcal:0,p:0,c:0,f:0,fib:0,manual:true});refRedesenha();setTimeout(()=>{const l=document.querySelectorAll("#rf-itens input[aria-label=Alimento]");const u=l[l.length-1];if(u){u.focus();u.scrollIntoView({block:"center"})}},50)};
 window.refCampo=(i,k,v)=>{const x=REF.itens[i],n=num(v);x[k]=n>=0?n:0;delete x.base;const t=$("#ref-tot");if(t)t.outerHTML=htmlTotRef()};
 window.refAnalisar=async()=>{
-  const R=REF;if(!R.grandes.length&&!(R.nota||"").trim()){flash("Tire uma foto ou escreva o que comeu");return}
-  const bt=$("#rf-ia"),m=$("#rf-msg");if(bt)bt.disabled=true;if(m)m.textContent=`Analisando ${R.grandes.length?R.grandes.length+" foto"+(R.grandes.length>1?"s":""):"o texto"}… leva uns segundos.`;
+  const R=REF,IMGS=R.grandes.length?R.grandes:(R.fotos||[]);if(!IMGS.length&&!(R.nota||"").trim()){flash("Tire uma foto ou escreva o que comeu");return}
+  const bt=$("#rf-ia"),m=$("#rf-msg");if(bt)bt.disabled=true;if(m)m.textContent=`Analisando ${IMGS.length?IMGS.length+" foto"+(IMGS.length>1?"s":""):"o texto"}… leva uns segundos.`;
   const M=metasDieta(), antes=somaItens(refeicoesDoDia(R.data).filter(x=>x.id!==R.id).flatMap(x=>x.itens||[]));
   try{
     const r=await fetch(DIETA_IA,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      imagens:R.grandes.map(imagem=>({imagem})),nota:R.nota||"",tipo:R.tipo,
+      imagens:IMGS.map(imagem=>({imagem})),nota:R.nota||"",tipo:R.tipo,
       objetivo:OBJ_DIETA[dietaDB().perfil.objetivo].n+(M&&M.aj?` (${M.aj>0?"+":""}${M.aj} kcal por dia)`:""),
       meta:M?{kcal:M.kcal,proteinaG:M.p,carboidratoG:M.c,gorduraG:M.f}:null,
       consumido:{kcal:r0(antes.kcal),proteinaG:r0(antes.p),carboidratoG:r0(antes.c),gorduraG:r0(antes.f)}})});
