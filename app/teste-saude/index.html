@@ -3108,9 +3108,9 @@ function podarFotosDieta(){const lim=isoD(Date.now()-DIETA_FOTOS_DIAS*DAY);for(c
 function salvarDieta(){podarFotosDieta();persist()}
 
 /* ---------- tela ---------- */
-function barraMacro(nome,cor,v,meta,u){
+function barraMacro(nome,cor,v,meta,u,kg){
   const pct=meta>0?Math.min(100,v/meta*100):0, passou=meta>0&&v>meta*1.05;
-  return`<div style="margin-top:12px"><div class="ch" style="font-size:13.5px"><span style="color:var(--tx2)">${nome}</span>
+  return`<div style="margin-top:12px"><div class="ch" style="font-size:13.5px"><span style="color:var(--tx2)">${nome}${kg>0?`<small class="d" style="color:var(--faint);font-size:12.5px;margin-left:6px">${(v/kg).toFixed(1).replace(".",",")} de ${(meta/kg).toFixed(1).replace(".",",")} g/kg</small>`:""}</span>
     <span class="d" style="font-size:16px;font-weight:600">${r0(v)}<span style="color:var(--dim);font-weight:500"> / ${meta?r0(meta):"—"} ${u}</span></span></div>
     <div class="bar"><i style="width:${pct}%;background:${passou?"var(--gold)":cor}"></i></div></div>`;
 }
@@ -3135,7 +3135,7 @@ function vDieta(){
         <div class="d" style="font-size:40px;font-weight:700;line-height:1.05">${milharD(T.kcal)}<span style="font-size:17px;color:var(--dim);font-weight:600"> / ${milharD(M.kcal)}</span></div></div>
         <div style="text-align:right"><span class="dp ${rest<-M.kcal*0.05?"pr":rest>=0?"neu":"pr"}">${rest>=0?`faltam ${milharD(rest)}`:`passou ${milharD(-rest)}`}</span></div></div>
       <div class="bar" style="height:10px"><i style="width:${Math.min(100,T.kcal/M.kcal*100)}%;background:${T.kcal>M.kcal*1.05?"var(--gold)":"var(--acc)"}"></i></div>
-      ${barraMacro("Proteína","var(--green)",T.p,M.p,"g")}${barraMacro("Carboidrato","var(--blue)",T.c,M.c,"g")}${barraMacro("Gordura","var(--purple)",T.f,M.f,"g")}
+      ${barraMacro("Proteína","var(--green)",T.p,M.p,"g",M.kg)}${barraMacro("Carboidrato","var(--blue)",T.c,M.c,"g",M.kg)}${barraMacro("Gordura","var(--purple)",T.f,M.f,"g",M.kg)}
       ${(()=>{const S=semanaDieta(dia,M);if(!S.hoje||dia!==hoje||!S.dias[0].passado)return"";const dif=S.porDia-M.kcal;return Math.abs(dif)<25?"":`<div class="meta" style="margin-top:12px;font-size:13.5px;line-height:1.45">Pelo saldo da semana, hoje cabem <b class="d" style="font-size:15px">${milharD(S.porDia)} kcal</b> (${dif>0?"+":"−"}${milharD(Math.abs(dif))} da meta).</div>`})()}
       ${(()=>{const sm=kcalSemMacro(refs.flatMap(r=>r.itens||[]));return sm>=10?`<div class="sub" style="margin-top:10px;color:var(--gold-tx)">${milharD(sm)} kcal de itens lançados sem macros: entram nas calorias, mas não nas barras.</div>`:""})()}
       ${T.fib?`<div class="sub" style="margin-top:10px">Fibra ${r0(T.fib)} g</div>`:""}</div>`;

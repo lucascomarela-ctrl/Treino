@@ -1,5 +1,8 @@
 # Changelog
 
+## 20/12/2026 · Dieta: g/kg nas barras de macros (publicado no oficial)
+- Ao lado de Proteína, Carboidrato e Gordura, em cinza discreto: quanto já foi consumido e a meta em gramas por kg de peso (ex.: "2,0 de 2,2 g/kg"). Peso de Medidas ou o digitado em Metas.
+
 ## 20/12/2026 · App se atualiza sozinho (publicado no oficial)
 - O workflow carimba o commit em `VERSAO_APP` (no `app/index.html`) e em `app/versao.json`. Ao abrir ou voltar ao app, ele busca o `versao.json` sem cache; se a publicação for mais nova, recarrega sozinho (uma vez por versão, depois de subir o que estiver pendente para a nuvem). Não precisa mais do `?v=` no endereço.
 
