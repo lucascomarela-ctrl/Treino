@@ -1,5 +1,8 @@
 # Changelog
 
+## 20/12/2026 · Medidas: descarta pesagem fora da curva do Saúde (publicado no oficial)
+- Peso do Apple Saúde mais de 6% longe da mediana dos 15 dias antes e depois (gordura: 4 p.p.) é ignorado nas Medidas, na Evolução e na Dieta. Caso real: 87,2 kg em 18/12 entre dias de ~80 kg.
+
 ## 20/12/2026 · Medidas com Apple Saúde e déficit real na Dieta (publicado no oficial)
 - Medidas, Evolução, Início e o peso da Dieta passam a usar também peso, % de gordura e massa magra do Apple Saúde (`medidasTodas`). Mesmo dia: vale o lançado à mão, o Saúde completa o que faltar; sem % de gordura, sai da massa magra. Registros do Saúde têm a etiqueta "Saúde" e não se apagam aqui.
 - Dieta: cartão **Déficit real** = gasto do Apple Saúde (ativa + repouso) − consumo registrado. Semana seg a dom com total, média por dia contra o alvo, estimativa em kg de gordura (7.700 kcal/kg), barras por dia (verde déficit, dourado superávit, hoje parcial), detalhe do dia escolhido e as 4 semanas anteriores.

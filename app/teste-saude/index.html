@@ -2249,12 +2249,23 @@ function vMed(){
 /* 20/12/2026: medidas = as lançadas à mão + peso e composição do Apple Saúde (aba Saúde: peso, % de gordura,
    massa magra). Mesmo dia: vale o lançado à mão e o Saúde só completa o que faltar. Sem % de gordura mas com
    massa magra, a gordura sai de 1 − magra/peso. Registros do Saúde não se apagam aqui (vêm de lá). */
+/* 20/12/2026: leitura do Saúde muito fora das vizinhas (±15 dias) é descartada: peso > 6% da mediana, gordura > 4 p.p.
+   O Atalho agrupa por dia e às vezes junta pesagens de outra pessoa ou de outra fonte (ex.: 87,2 kg entre dias de 80). */
+function foraDaCurva(dias,k,d,v,lim,rel){
+  const ini=isoD(ts(d)-15*DAY),fim=isoD(ts(d)+15*DAY),l=[];
+  for(const x in dias)if(x!==d&&x>=ini&&x<=fim&&dias[x][k]!=null)l.push(+dias[x][k]);
+  if(l.length<3)return false;l.sort((a,b)=>a-b);const med=l[l.length>>1];
+  return rel?Math.abs(v-med)/med>lim:Math.abs(v-med)>lim;
+}
+
 function medidasTodas(){
   const porDia=new Map();
   DB.measures.forEach((x,i)=>{const o={...x,_i:i};const ant=porDia.get(x.data);if(!ant||ant.fonte==="saude")porDia.set(x.data,o)});
   if(SAU&&SAU.dias)for(const [d,v] of Object.entries(SAU.dias)){
     if(!v||(v.peso==null&&v.gorduraPct==null&&v.massaMagra==null))continue;
-    const peso=v.peso!=null?+v.peso:null;let gord=v.gorduraPct!=null?+v.gorduraPct:null;
+    let peso=v.peso!=null?+v.peso:null,gord=v.gorduraPct!=null?+v.gorduraPct:null;
+    if(peso!=null&&foraDaCurva(SAU.dias,"peso",d,peso,0.06,true))peso=null;
+    if(gord!=null&&foraDaCurva(SAU.dias,"gorduraPct",d,gord,4,false))gord=null;
     if(gord==null&&v.massaMagra!=null&&peso>0)gord=(1-v.massaMagra/peso)*100;
     const m=porDia.get(d);
     if(m){if(m.peso==null&&peso!=null){m.peso=peso;m.saude=true}if(m.gordura==null&&gord!=null){m.gordura=gord;m.saude=true}}
