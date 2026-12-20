@@ -1,7 +1,4 @@
-  const apA={...(b.alimentosApagados||{}),...(a.alimentosApagados||{})},al={};
-  for(const [k,v] of [...Object.entries(b.alimentos||{}),...Object.entries(a.alimentos||{})]){const y=al[k];if(!y||String(v.atualizado||"")>=String(y.atualizado||""))al[k]=v}
-  for(const k in apA)if(al[k]&&String(al[k].atualizado||"")<=apA[k])delete al[k];
-alimentos:al,alimentosApagados:apA,<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -3099,7 +3096,12 @@ function metasDieta(){
   const carb=Math.max(0,Math.round((kcal-4*prot-9*gord)/4));
   return{kcal,p:prot,c:carb,f:gord,gasto:Math.round(gasto),fonte,aj,kg,dias:gs&&gs.dias};
 }
-const somaItens=it=>(it||[]).reduce((a,x)=>({kcal:a.kcal+(+x.kcal||0),p:a.p+(+x.p||0),c:a.c+(+x.c||0),f:a.f+(+x.f||0),fib:a.fib+(+x.fib||0)}),{kcal:0,p:0,c:0,f:0,fib:0});
+/* 20/12/2026: calorias sempre pelos macros (4 kcal/g de proteína e carbo, 9 kcal/g de gordura), para as barras baterem.
+   A IA às vezes mandava kcal fora da conta dos macros. Item sem nenhum macro (lançado só com kcal) usa a kcal informada. */
+const kcalMacros=x=>4*(+x.p||0)+4*(+x.c||0)+9*(+x.f||0);
+const kcalItem=x=>{const m=kcalMacros(x);return m>0?m:(+x.kcal||0)};
+const kcalSemMacro=it=>(it||[]).reduce((a,x)=>a+(kcalMacros(x)>0?0:(+x.kcal||0)),0);
+const somaItens=it=>(it||[]).reduce((a,x)=>({kcal:a.kcal+kcalItem(x),p:a.p+(+x.p||0),c:a.c+(+x.c||0),f:a.f+(+x.f||0),fib:a.fib+(+x.fib||0)}),{kcal:0,p:0,c:0,f:0,fib:0});
 const refeicoesDoDia=iso=>dietaDB().refeicoes.filter(r=>r.data===iso).sort((a,b)=>String(a.hora||"").localeCompare(String(b.hora||"")));
 function totalDia(iso){return somaItens(refeicoesDoDia(iso).flatMap(r=>r.itens||[]))}
 function tipoPorHora(){const h=new Date().getHours();return h<10?"Café da manhã":h<12?"Lanche da manhã":h<15?"Almoço":h<18?"Lanche da tarde":h<22?"Jantar":"Ceia"}
@@ -3136,6 +3138,7 @@ function vDieta(){
       <div class="bar" style="height:10px"><i style="width:${Math.min(100,T.kcal/M.kcal*100)}%;background:${T.kcal>M.kcal*1.05?"var(--gold)":"var(--acc)"}"></i></div>
       ${barraMacro("Proteína","var(--green)",T.p,M.p,"g")}${barraMacro("Carboidrato","var(--blue)",T.c,M.c,"g")}${barraMacro("Gordura","var(--purple)",T.f,M.f,"g")}
       ${(()=>{const S=semanaDieta(dia,M);if(!S.hoje||dia!==hoje||!S.dias[0].passado)return"";const dif=S.porDia-M.kcal;return Math.abs(dif)<25?"":`<div class="meta" style="margin-top:12px;font-size:13.5px;line-height:1.45">Pelo saldo da semana, hoje cabem <b class="d" style="font-size:15px">${milharD(S.porDia)} kcal</b> (${dif>0?"+":"−"}${milharD(Math.abs(dif))} da meta).</div>`})()}
+      ${(()=>{const sm=kcalSemMacro(refs.flatMap(r=>r.itens||[]));return sm>=10?`<div class="sub" style="margin-top:10px;color:var(--gold-tx)">${milharD(sm)} kcal de itens lançados sem macros: entram nas calorias, mas não nas barras.</div>`:""})()}
       ${T.fib?`<div class="sub" style="margin-top:10px">Fibra ${r0(T.fib)} g</div>`:""}</div>`;
   }
   h+=`<button class="btn-p btn-w" style="min-height:54px;font-size:16px" onclick="dietaNova()">${ic("plus",18,2.6)}Registrar refeição</button>`;
@@ -3246,7 +3249,7 @@ function htmlItens(){
         ${x.manual?`<span class="sub" style="margin:0">porção</span></div><div class="row" style="gap:6px;margin-top:6px">${[["kcal","kcal"],["p","Prot."],["c","Carbo"],["f","Gord."]].map(([k,lb])=>`<div><label class="sub" style="display:block;font-size:11.5px" for="rm-${i}-${k}">${lb}</label><input id="rm-${i}-${k}" inputmode="decimal" value="${x[k]||""}" oninput="refCampo(${i},'${k}',this.value)" style="padding:8px"></div>`).join("")}</div>`:`<span class="d" id="ri-${i}" style="font-size:14px;color:var(--dim)">${linhaItem(x)}</span></div>`}
       ${x.medida||x.conf==="baixa"?`<div class="sub" style="font-size:12px">${esc(x.medida||"")}${x.conf==="baixa"?`${x.medida?" · ":""}<span style="color:var(--gold-tx)">confira, a IA ficou em dúvida</span>`:""}</div>`:""}</div>`).join("");
 }
-const linhaItem=x=>`${r0(x.kcal)} kcal · P ${fmt1(x.p)} · C ${fmt1(x.c)} · G ${fmt1(x.f)}`;
+const linhaItem=x=>`${r0(kcalItem(x))} kcal · P ${fmt1(x.p)} · C ${fmt1(x.c)} · G ${fmt1(x.f)}`;
 function htmlTotRef(){const s=somaItens(REF.itens);return REF.itens.length?`<div class="meta" id="ref-tot"><div class="ch"><b>Total</b><span class="d" style="font-size:18px;font-weight:700">${milharD(s.kcal)} kcal</span></div>
   <div class="sub d" style="font-size:14px">Proteína ${r0(s.p)} g · Carbo ${r0(s.c)} g · Gordura ${r0(s.f)} g</div></div>`:""}
 function corpoRef(){
@@ -3315,7 +3318,7 @@ window.refAnalisar=async()=>{
 function refSalvar(){
   const R=REF;if(!R.itens.length){flash("Adicione pelo menos um alimento (com a IA ou à mão)");return}
   const d=dietaDB(),reg={id:R.id,data:R.data,hora:R.hora,tipo:R.tipo,descricao:R.descricao||R.itens.map(x=>x.nome).join(", "),
-    itens:R.itens.map(x=>({nome:String(x.nome||"").trim()||"Alimento",g:r0(x.g),medida:x.medida||"",kcal:r0(x.kcal),p:Math.round(x.p*10)/10,c:Math.round(x.c*10)/10,f:Math.round(x.f*10)/10,fib:Math.round((x.fib||0)*10)/10,...(x.conf?{conf:x.conf}:{})})),
+    itens:R.itens.map(x=>({nome:String(x.nome||"").trim()||"Alimento",g:r0(x.g),medida:x.medida||"",kcal:r0(kcalItem(x)),p:Math.round(x.p*10)/10,c:Math.round(x.c*10)/10,f:Math.round(x.f*10)/10,fib:Math.round((x.fib||0)*10)/10,...(x.conf?{conf:x.conf}:{})})),
     fotos:R.capa?[R.capa]:(R.grandes.length?[]:(R.fotos||[])),nota:R.nota||"",obs:R.obs||"",duvidas:R.duvidas||"",ia:!!R.ia,criadoEm:R.criadoEm||new Date().toISOString(),editadoEm:new Date().toISOString()};
   const i=d.refeicoes.findIndex(x=>x.id===R.id);if(i>=0)d.refeicoes[i]=reg;else d.refeicoes.push(reg);
   guardarAlimentos(reg.itens);
@@ -3364,7 +3367,7 @@ function guardarAlimentos(itens){
   const A=dietaDB().alimentos, agora=new Date().toISOString();
   for(const x of itens){const g=+x.g||0,k=chaveAl(x.nome);if(!k||!(g>0))continue;
     const f=100/g, ant=A[k]||{};
-    A[k]={nome:String(x.nome).trim(),por100:{kcal:x.kcal*f,p:x.p*f,c:x.c*f,f:x.f*f,fib:(x.fib||0)*f},ultimoG:g,medida:x.medida||ant.medida||"",usos:(ant.usos||0)+1,atualizado:agora}}
+    A[k]={nome:String(x.nome).trim(),por100:{kcal:kcalItem(x)*f,p:x.p*f,c:x.c*f,f:x.f*f,fib:(x.fib||0)*f},ultimoG:g,medida:x.medida||ant.medida||"",usos:(ant.usos||0)+1,atualizado:agora}}
 }
 function listaAlimentos(busca){
   const q=chaveAl(busca), A=dietaDB().alimentos;
@@ -3385,7 +3388,7 @@ window.refUsarAl=k=>{const a=dietaDB().alimentos[k];if(!a)return;REF.itens.push(
 window.dietaAlimentos=()=>{
   const l=listaAlimentos("");
   openModal(`<h2>Meus alimentos</h2><div class="sub" style="line-height:1.5">Guardados das refeições que você salvou. Valores por 100 g. Para corrigir um, lance de novo numa refeição com o mesmo nome: o mais recente vale.</div>
-    <div id="al-lista">${l.length?l.map(a=>`<div class="mrow"><span style="color:var(--tx);min-width:0"><b style="font-size:14.5px">${esc(a.nome)}</b><br><small class="d" style="color:var(--dim);font-size:13px">${r0(a.por100.kcal)} kcal · P ${fmt1(a.por100.p)} · C ${fmt1(a.por100.c)} · G ${fmt1(a.por100.f)} · último ${r0(a.ultimoG)} g</small></span>
+    <div id="al-lista">${l.length?l.map(a=>`<div class="mrow"><span style="color:var(--tx);min-width:0"><b style="font-size:14.5px">${esc(a.nome)}</b><br><small class="d" style="color:var(--dim);font-size:13px">${r0(kcalItem(a.por100))} kcal · P ${fmt1(a.por100.p)} · C ${fmt1(a.por100.c)} · G ${fmt1(a.por100.f)} · último ${r0(a.ultimoG)} g</small></span>
       <button class="ib" aria-label="Apagar ${esc(a.nome)}" onclick="dietaApagarAl('${a.k.replace(/'/g,"\\'")}')">${ic("trash",18)}</button></div>`).join(""):`<div class="empty">Ainda vazio. Salve uma refeição e os alimentos dela aparecem aqui.</div>`}</div>`,
     [{label:"Fechar",cls:"btn-g",esc:true}]);
 };
@@ -3395,7 +3398,11 @@ function juntarDieta(a,b){
   if(!a)return b||undefined;if(!b)return a;
   const ap=new Set([...(a.apagadas||[]),...(b.apagadas||[])]),m=new Map();
   for(const x of [...(b.refeicoes||[]),...(a.refeicoes||[])]){const y=m.get(x.id);if(!y||String(x.editadoEm||"")>=String(y.editadoEm||""))m.set(x.id,x)}
-  return{...b,...a,perfil:a.perfil||b.perfil,refeicoes:[...m.values()].filter(x=>!ap.has(x.id)),apagadas:[...ap].slice(-500)};
+  /* meus alimentos: o mais recente vale; apagado depois da última atualização não volta */
+  const apA={...(b.alimentosApagados||{}),...(a.alimentosApagados||{})},al={};
+  for(const [k,v] of [...Object.entries(b.alimentos||{}),...Object.entries(a.alimentos||{})]){const y=al[k];if(!y||String(v.atualizado||"")>=String(y.atualizado||""))al[k]=v}
+  for(const k in apA)if(al[k]&&String(al[k].atualizado||"")<=apA[k])delete al[k];
+  return{...b,...a,perfil:a.perfil||b.perfil,alimentos:al,alimentosApagados:apA,refeicoes:[...m.values()].filter(x=>!ap.has(x.id)),apagadas:[...ap].slice(-500)};
 }
 
 const TABS=[["inicio","home","Início"],["treino","treino","Treino"],["hist","cal","Histórico"],["dash","evol","Evolução"],["med","med","Medidas"],["saude","heart","Saúde"],["dieta","dieta","Dieta"],["bkp","bkp","Backup"]];

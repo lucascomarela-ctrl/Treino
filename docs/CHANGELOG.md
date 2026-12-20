@@ -1,5 +1,10 @@
 # Changelog
 
+## 20/12/2026 · Dieta: calorias coerentes com os macros (publicado no oficial)
+- As calorias de cada alimento passam a ser calculadas pelos macros (4 kcal/g de proteína e carbo, 9 kcal/g de gordura). A IA às vezes mandava kcal fora dessa conta e a barra de calorias enchia antes das de macros. Vale também para as refeições já salvas e para Meus alimentos.
+- Alimento lançado só com kcal (sem macros) continua contando nas calorias; o cartão do dia avisa quantas kcal estão nessa situação.
+- Correção: o commit de Meus alimentos (17/12) tinha deixado um trecho de código solto no começo do arquivo, antes do DOCTYPE, e a junção de Meus alimentos com a nuvem não estava ativa. Removido e ligado.
+
 ## 18/12/2026 · Botões − e + sem disparo sozinho (publicado no oficial)
 - O Lucas viu o − disparar sozinho duas vezes. Causa provável: a repetição ao segurar dependia de o iPhone avisar que o dedo saiu; quando o aviso se perdia (ou o dedo parava um instante antes de rolar a tela), a repetição seguia sozinha.
 - Tirado o "segurar para repetir". Agora é um passo por toque, no clique: rolar a tela ou arrastar a série começando num botão não muda nada.
