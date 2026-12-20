@@ -1,5 +1,10 @@
 # Changelog
 
+## 20/12/2026 · Dieta: álcool nas calorias, ml para bebidas e fotos em boa resolução (publicado no oficial)
+- Álcool conta 7 kcal/g. Campo `alc` no item (vem da IA quando ela mandar `alcoolG`). Sem o campo, em bebida alcoólica o app usa a diferença entre a kcal informada e os macros, ou volume × teor típico (cerveja 4,5%, vinho 12%, destilado 40%). Corrige as cervejas que davam 114 kcal em vez de ~470. Mostrado discreto no item ("Álc.") e no cartão do dia.
+- Bebidas aparecem em ml em vez de g (mesmo número).
+- Fotos da refeição em 1280 px guardadas no IndexedDB do aparelho por 60 dias: ampliar fica nítido e reanalisar manda a foto boa. Nuvem e backup seguem só com a foto pequena.
+
 ## 20/12/2026 · Dieta: foto salva vai para a IA e foto ampliada (publicado no oficial)
 - Ao abrir uma refeição já salva e tocar em "Calcular com IA", a foto guardada agora vai junto (antes só iam fotos novas e a IA respondia que não recebeu foto).
 - A foto guardada por refeição passou de 160 px para 360 px, para a IA conseguir ler rótulos e para ampliar.

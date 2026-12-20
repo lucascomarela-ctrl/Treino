@@ -3098,10 +3098,22 @@ function metasDieta(){
 }
 /* 20/12/2026: calorias sempre pelos macros (4 kcal/g de proteína e carbo, 9 kcal/g de gordura), para as barras baterem.
    A IA às vezes mandava kcal fora da conta dos macros. Item sem nenhum macro (lançado só com kcal) usa a kcal informada. */
-const kcalMacros=x=>4*(+x.p||0)+4*(+x.c||0)+9*(+x.f||0);
+/* 20/12/2026: álcool entra na conta (7 kcal/g). Sem ele, 3 latões de cerveja davam 114 kcal em vez de ~480.
+   Vale o campo alc (g) quando existe (IA nova, item salvo). Sem o campo, numa bebida alcoólica: a diferença entre a
+   kcal informada e os macros (÷ 7) ou, se não houver diferença, volume × teor típico × 0,789 g/ml. */
+const RE_ALCOOL=/cerveja|chopp?e?\b|stella|heineken|brahma|skol|budweiser|corona|amstel|spaten|eisenbahn|original\b|vinho|espumante|champanhe|prosecco|vodka|whisk(e)?y|u[ií]sque|cacha[çc]a|\bgin\b|\brum\b|tequila|conhaque|licor|saqu[eê]|caipi(rinha|roska)|drinks?\b|aperol|sangria|chope/i;
+const RE_SEM_ALCOOL=/zero|sem [aá]lcool|0[,.]0|n[aã]o alco/i;
+const ehAlcool=n=>RE_ALCOOL.test(n||"")&&!RE_SEM_ALCOOL.test(n||"");
+const teorAlcool=n=>/vodka|whisk|u[ií]sque|cacha|\bgin\b|\brum\b|tequila|conhaque/i.test(n)?0.4:/licor/i.test(n)?0.2:/saqu/i.test(n)?0.15:/vinho|espumante|champanhe|prosecco|caipi|drink|sangria|aperol/i.test(n)?0.12:0.045;
+const RE_LIQUIDO=/suco|leite|refrigerante|\bcoca\b|guaran[aá]|caf[eé]|\bch[aá]\b|[aá]gua|isot[oô]nico|gatorade|achocolatado|toddynho|vitamina|smoothie|kefir|energ[eé]tico|bebida|soda|\blata\b|lat[aã]o/i;
+const unidade=n=>(ehAlcool(n)||RE_LIQUIDO.test(n||""))?"ml":"g";
+const kcal3=x=>4*(+x.p||0)+4*(+x.c||0)+9*(+x.f||0);
+function alcItem(x){if(x.alc!=null&&x.alc!=="")return Math.max(0,+x.alc||0);if(!ehAlcool(x.nome))return 0;
+  const gap=(+x.kcal||0)-kcal3(x);return gap>15?gap/7:(+x.g||0)*teorAlcool(x.nome)*0.789}
+const kcalMacros=x=>kcal3(x)+7*alcItem(x);
 const kcalItem=x=>{const m=kcalMacros(x);return m>0?m:(+x.kcal||0)};
 const kcalSemMacro=it=>(it||[]).reduce((a,x)=>a+(kcalMacros(x)>0?0:(+x.kcal||0)),0);
-const somaItens=it=>(it||[]).reduce((a,x)=>({kcal:a.kcal+kcalItem(x),p:a.p+(+x.p||0),c:a.c+(+x.c||0),f:a.f+(+x.f||0),fib:a.fib+(+x.fib||0)}),{kcal:0,p:0,c:0,f:0,fib:0});
+const somaItens=it=>(it||[]).reduce((a,x)=>({kcal:a.kcal+kcalItem(x),p:a.p+(+x.p||0),c:a.c+(+x.c||0),f:a.f+(+x.f||0),fib:a.fib+(+x.fib||0),alc:a.alc+alcItem(x)}),{kcal:0,p:0,c:0,f:0,fib:0,alc:0});
 const refeicoesDoDia=iso=>dietaDB().refeicoes.filter(r=>r.data===iso).sort((a,b)=>String(a.hora||"").localeCompare(String(b.hora||"")));
 function totalDia(iso){return somaItens(refeicoesDoDia(iso).flatMap(r=>r.itens||[]))}
 function tipoPorHora(){const h=new Date().getHours();return h<10?"Café da manhã":h<12?"Lanche da manhã":h<15?"Almoço":h<18?"Lanche da tarde":h<22?"Jantar":"Ceia"}
@@ -3139,6 +3151,7 @@ function vDieta(){
       ${barraMacro("Proteína","var(--green)",T.p,M.p,"g",M.kg)}${barraMacro("Carboidrato","var(--blue)",T.c,M.c,"g",M.kg)}${barraMacro("Gordura","var(--purple)",T.f,M.f,"g",M.kg)}
       ${(()=>{const S=semanaDieta(dia,M);if(!S.hoje||dia!==hoje||!S.dias[0].passado)return"";const dif=S.porDia-M.kcal;return Math.abs(dif)<25?"":`<div class="meta" style="margin-top:12px;font-size:13.5px;line-height:1.45">Pelo saldo da semana, hoje cabem <b class="d" style="font-size:15px">${milharD(S.porDia)} kcal</b> (${dif>0?"+":"−"}${milharD(Math.abs(dif))} da meta).</div>`})()}
       ${(()=>{const sm=kcalSemMacro(refs.flatMap(r=>r.itens||[]));return sm>=10?`<div class="sub" style="margin-top:10px;color:var(--gold-tx)">${milharD(sm)} kcal de itens lançados sem macros: entram nas calorias, mas não nas barras.</div>`:""})()}
+      ${T.alc>=1?`<div class="sub" style="margin-top:10px">Álcool ${r0(T.alc)} g · ${milharD(T.alc*7)} kcal (entra nas calorias, fora das barras)</div>`:""}
       ${T.fib?`<div class="sub" style="margin-top:10px">Fibra ${r0(T.fib)} g</div>`:""}</div>`;
   }
   h+=`<button class="btn-p btn-w" style="min-height:54px;font-size:16px" onclick="dietaNova()">${ic("plus",18,2.6)}Registrar refeição</button>`;
@@ -3239,27 +3252,42 @@ function reduzir(im,lado,q){const s=Math.min(1,lado/Math.max(im.naturalWidth,im.
 let REF=null;
 function refVazia(){const n=new Date();return{id:uid(),data:UI.dietaDia||todayISO(),hora:`${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`,tipo:tipoPorHora(),itens:[],fotos:[],grandes:[],nota:"",descricao:"",obs:"",duvidas:""}}
 window.dietaNova=()=>{REF=refVazia();REF.novo=true;abrirRef()};
-window.dietaVer=id=>{const r=dietaDB().refeicoes.find(x=>x.id===id);if(!r)return;REF=JSON.parse(JSON.stringify(r));REF.grandes=[];abrirRef()};
+/* ---------- fotos em boa resolução (20/12/2026) ----------
+   As fotos da refeição (até 3, 1280 px) ficam no IndexedDB do aparelho, que aguenta bem mais que o localStorage.
+   Elas servem para ampliar e para reanalisar com a IA. Na nuvem e no backup vai só a foto pequena (capa).
+   Guardadas por 60 dias. Outro aparelho vê só a capa. */
+const FOTOS_DB="treino-fotos-dieta", FOTOS_DIAS=60;
+function fotosIDB(){return new Promise((ok,erro)=>{try{const q=indexedDB.open(FOTOS_DB,1);
+  q.onupgradeneeded=()=>q.result.createObjectStore("fotos",{keyPath:"id"});q.onsuccess=()=>ok(q.result);q.onerror=()=>erro(q.error)}catch(e){erro(e)}})}
+async function fotosSalvar(id,data,lista){try{const db=await fotosIDB();await new Promise((ok,erro)=>{const t=db.transaction("fotos","readwrite"),s=t.objectStore("fotos");
+  s.put({id,data,fotos:lista,em:Date.now()});const lim=isoD(Date.now()-FOTOS_DIAS*DAY);
+  s.openCursor().onsuccess=e=>{const c=e.target.result;if(!c)return;if(c.value.data<lim)c.delete();c.continue()};
+  t.oncomplete=ok;t.onerror=()=>erro(t.error)})}catch(e){flash("Não consegui guardar a foto em boa resolução neste aparelho")}}
+async function fotosLer(id){try{const db=await fotosIDB();return await new Promise(ok=>{const q=db.transaction("fotos").objectStore("fotos").get(id);q.onsuccess=()=>ok(q.result&&q.result.fotos||null);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function fotosApagar(id){try{const db=await fotosIDB();db.transaction("fotos","readwrite").objectStore("fotos").delete(id)}catch(e){}}
+
+window.dietaVer=id=>{const r=dietaDB().refeicoes.find(x=>x.id===id);if(!r)return;REF=JSON.parse(JSON.stringify(r));REF.grandes=[];REF.hd=null;abrirRef();
+  fotosLer(id).then(l=>{if(l&&l.length&&REF&&REF.id===id&&!REF.grandes.length){REF.hd=l;refRedesenha()}})};
 function htmlItens(){
   if(!REF.itens.length)return"";
   return`<span class="lbl">Alimentos (corrija as gramas se precisar)</span>`+REF.itens.map((x,i)=>`<div style="border-top:1px solid var(--line);padding:10px 0">
       <div class="ch" style="align-items:center"><input value="${esc(x.nome)}" aria-label="Alimento" oninput="REF.itens[${i}].nome=this.value" style="flex:1;padding:8px 10px">
         <button class="ib" aria-label="Tirar ${esc(x.nome)}" onclick="refTirar(${i})">${ic("trash",18)}</button></div>
-      <div class="row" style="align-items:center;margin-top:6px;gap:8px"><div style="flex:0 0 96px;position:relative"><input inputmode="decimal" aria-label="Gramas de ${esc(x.nome)}" value="${r0(x.g)}" oninput="refGramas(${i},this.value)" style="padding:8px 30px 8px 10px;text-align:right"><span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:13px">g</span></div>
+      <div class="row" style="align-items:center;margin-top:6px;gap:8px"><div style="flex:0 0 96px;position:relative"><input inputmode="decimal" aria-label="Gramas de ${esc(x.nome)}" value="${r0(x.g)}" oninput="refGramas(${i},this.value)" style="padding:8px 30px 8px 10px;text-align:right"><span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:13px">${unidade(x.nome)}</span></div>
         ${x.manual?`<span class="sub" style="margin:0">porção</span></div><div class="row" style="gap:6px;margin-top:6px">${[["kcal","kcal"],["p","Prot."],["c","Carbo"],["f","Gord."]].map(([k,lb])=>`<div><label class="sub" style="display:block;font-size:11.5px" for="rm-${i}-${k}">${lb}</label><input id="rm-${i}-${k}" inputmode="decimal" value="${x[k]||""}" oninput="refCampo(${i},'${k}',this.value)" style="padding:8px"></div>`).join("")}</div>`:`<span class="d" id="ri-${i}" style="font-size:14px;color:var(--dim)">${linhaItem(x)}</span></div>`}
       ${x.medida||x.conf==="baixa"?`<div class="sub" style="font-size:12px">${esc(x.medida||"")}${x.conf==="baixa"?`${x.medida?" · ":""}<span style="color:var(--gold-tx)">confira, a IA ficou em dúvida</span>`:""}</div>`:""}</div>`).join("");
 }
-const linhaItem=x=>`${r0(kcalItem(x))} kcal · P ${fmt1(x.p)} · C ${fmt1(x.c)} · G ${fmt1(x.f)}`;
+const linhaItem=x=>{const a=alcItem(x);return`${r0(kcalItem(x))} kcal · P ${fmt1(x.p)} · C ${fmt1(x.c)} · G ${fmt1(x.f)}${a>=0.5?` · Álc. ${fmt1(a)}`:""}`};
 function htmlTotRef(){const s=somaItens(REF.itens);return REF.itens.length?`<div class="meta" id="ref-tot"><div class="ch"><b>Total</b><span class="d" style="font-size:18px;font-weight:700">${milharD(s.kcal)} kcal</span></div>
   <div class="sub d" style="font-size:14px">Proteína ${r0(s.p)} g · Carbo ${r0(s.c)} g · Gordura ${r0(s.f)} g</div></div>`:""}
 function corpoRef(){
-  const R=REF, fotos=R.grandes.length?R.grandes:R.fotos;
+  const R=REF, fotos=R.grandes.length?R.grandes:(R.hd&&R.hd.length?R.hd:R.fotos||[]);
   return`<div class="ch" style="align-items:center"><h2>${R.novo?"Nova refeição":"Refeição"}</h2><button class="ib bx" aria-label="Fechar" onclick="modalAcao(-1)" style="width:44px;height:44px;font-size:18px">✕</button></div>
   <div class="chips scroll" style="flex-wrap:nowrap;overflow-x:auto;margin-top:12px">${TIPOS_REF.map(t=>`<button type="button" class="chip${R.tipo===t?" on":""}" style="flex:none" onclick="REF.tipo='${t}';refRedesenha()">${t}</button>`).join("")}</div>
   <div class="row" style="margin-top:4px"><div><label class="lbl" for="rf-dt">Dia</label><input id="rf-dt" type="date" value="${R.data}" max="${todayISO()}" onchange="REF.data=this.value||REF.data"></div>
     <div><label class="lbl" for="rf-hr">Hora</label><input id="rf-hr" type="time" value="${esc(R.hora||"")}" onchange="REF.hora=this.value"></div></div>
   <span class="lbl">Fotos (até 3 da mesma refeição)</span>
-  <div style="display:flex;gap:8px">${fotos.map((f,i)=>`<div style="position:relative;width:88px;height:88px"><img src="${f}" alt="Foto ${i+1}" onclick="verFotoDieta('${R.grandes.length?"g":"f"}',${i})" style="cursor:zoom-in;width:88px;height:88px;border-radius:14px;object-fit:cover">
+  <div style="display:flex;gap:8px">${fotos.map((f,i)=>`<div style="position:relative;width:88px;height:88px"><img src="${f}" alt="Foto ${i+1}" onclick="verFotoDieta(${i})" style="cursor:zoom-in;width:88px;height:88px;border-radius:14px;object-fit:cover">
       ${R.grandes.length?`<button aria-label="Tirar foto ${i+1}" onclick="refTirarFoto(${i})" style="position:absolute;top:-8px;right:-8px;width:32px;height:32px;min-height:32px;padding:0;border-radius:99px;background:var(--card3);display:flex;align-items:center;justify-content:center">✕</button>`:""}</div>`).join("")}
     ${R.grandes.length<3&&(R.novo||R.grandes.length)?`<button class="btn-dash" style="width:88px;height:88px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12.5px" onclick="document.getElementById('rf-file').click()">${ic("plus",20,2.4)}Foto</button>`:""}
     ${!R.novo&&!R.grandes.length?`<button class="btn-dash" style="width:88px;height:88px;border-radius:14px;font-size:12.5px" onclick="document.getElementById('rf-file').click()">Novas fotos</button>`:""}</div>
@@ -3283,12 +3311,12 @@ window.refRedesenha=()=>{const b=$("#refbox");if(b)b.innerHTML=corpoRef()};
 window.refFotos=async files=>{
   const lista=[...(files||[])].slice(0,3-REF.grandes.length);if(!lista.length){flash("Até 3 fotos por refeição");return}
   const m=$("#rf-msg");if(m)m.textContent="Preparando as fotos…";
-  try{for(const f of lista){const im=await carregarImg(f);REF.grandes.push(reduzir(im,1024,0.8));if(REF.grandes.length===1)REF.capa=reduzir(im,360,0.65)}}
+  try{for(const f of lista){const im=await carregarImg(f);REF.grandes.push(reduzir(im,1280,0.8));if(REF.grandes.length===1)REF.capa=reduzir(im,360,0.65)}}
   catch(e){flash("Não consegui abrir uma das fotos")}
   refRedesenha();
 };
 /* ampliar a foto da refeição (20/12/2026): tela cheia; tocar na foto aproxima e afasta (arrastar para ver), ✕ ou tocar fora fecha */
-window.verFotoDieta=(qual,i)=>{const src=(qual==="g"?REF.grandes:REF.fotos||[])[i];if(!src)return;
+window.verFotoDieta=i=>{const src=(REF.grandes.length?REF.grandes:REF.hd&&REF.hd.length?REF.hd:REF.fotos||[])[i];if(!src)return;
   const o=document.createElement("div");o.id="zoomfoto";
   o.style.cssText="position:fixed;inset:0;z-index:90;background:rgba(5,6,5,.96);overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:center;justify-content:center";
   o.innerHTML=`<img src="${src}" alt="Foto ${i+1}" style="width:100%;max-width:none;height:auto;display:block;margin:auto"><button aria-label="Fechar foto" style="position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:44px;height:44px;border-radius:99px;background:var(--card2);font-size:18px;padding:0">✕</button>`;
@@ -3299,13 +3327,13 @@ window.verFotoDieta=(qual,i)=>{const src=(qual==="g"?REF.grandes:REF.fotos||[])[
 window.refTirarFoto=i=>{REF.grandes.splice(i,1);if(i===0)REF.capa=null;refRedesenha()};
 window.refTirar=i=>{REF.itens.splice(i,1);refRedesenha()};
 window.refGramas=(i,v)=>{const x=REF.itens[i],g=num(v);if(!(g>=0))return;
-  const b=x.base||(x.base={g:x.g||100,kcal:x.kcal,p:x.p,c:x.c,f:x.f,fib:x.fib||0});const k=b.g>0?g/b.g:0;
-  if(g!==b.g)x.medida="";Object.assign(x,{g,kcal:b.kcal*k,p:b.p*k,c:b.c*k,f:b.f*k,fib:b.fib*k});
+  const b=x.base||(x.base={g:x.g||100,kcal:x.kcal,p:x.p,c:x.c,f:x.f,fib:x.fib||0,alc:alcItem(x)});const k=b.g>0?g/b.g:0;
+  if(g!==b.g)x.medida="";Object.assign(x,{g,kcal:b.kcal*k,p:b.p*k,c:b.c*k,f:b.f*k,fib:b.fib*k,alc:b.alc*k});
   const el=$("#ri-"+i);if(el)el.textContent=linhaItem(x);const t=$("#ref-tot");if(t)t.outerHTML=htmlTotRef()};
 window.refAddItem=()=>{REF.itens.push({nome:"",g:100,medida:"",kcal:0,p:0,c:0,f:0,fib:0,manual:true});refRedesenha();setTimeout(()=>{const l=document.querySelectorAll("#rf-itens input[aria-label=Alimento]");const u=l[l.length-1];if(u){u.focus();u.scrollIntoView({block:"center"})}},50)};
 window.refCampo=(i,k,v)=>{const x=REF.itens[i],n=num(v);x[k]=n>=0?n:0;delete x.base;const t=$("#ref-tot");if(t)t.outerHTML=htmlTotRef()};
 window.refAnalisar=async()=>{
-  const R=REF,IMGS=R.grandes.length?R.grandes:(R.fotos||[]);if(!IMGS.length&&!(R.nota||"").trim()){flash("Tire uma foto ou escreva o que comeu");return}
+  const R=REF,IMGS=R.grandes.length?R.grandes:R.hd&&R.hd.length?R.hd:(R.fotos||[]);if(!IMGS.length&&!(R.nota||"").trim()){flash("Tire uma foto ou escreva o que comeu");return}
   const bt=$("#rf-ia"),m=$("#rf-msg");if(bt)bt.disabled=true;if(m)m.textContent=`Analisando ${IMGS.length?IMGS.length+" foto"+(IMGS.length>1?"s":""):"o texto"}… leva uns segundos.`;
   const M=metasDieta(), antes=somaItens(refeicoesDoDia(R.data).filter(x=>x.id!==R.id).flatMap(x=>x.itens||[]));
   try{
@@ -3317,7 +3345,7 @@ window.refAnalisar=async()=>{
     const j=await r.json().catch(()=>({}));
     if(r.status===404)throw new Error("A leitura de fotos ainda está sendo ligada no servidor. Por enquanto, lance os alimentos à mão.");
     if(!r.ok||!Array.isArray(j.itens))throw new Error(j.erro?("IA: "+j.erro):"Não consegui analisar agora. Tente de novo em instantes.");
-    R.itens=j.itens.map(x=>({nome:x.nome,g:+x.porcaoG||0,medida:x.medida||"",kcal:+x.kcal||0,p:+x.proteinaG||0,c:+x.carboidratoG||0,f:+x.gorduraG||0,fib:+x.fibraG||0,conf:x.confianca}));
+    R.itens=j.itens.map(x=>({nome:x.nome,g:+x.porcaoG||0,medida:x.medida||"",kcal:+x.kcal||0,...(x.alcoolG!=null?{alc:+x.alcoolG||0}:{}),p:+x.proteinaG||0,c:+x.carboidratoG||0,f:+x.gorduraG||0,fib:+x.fibraG||0,conf:x.confianca}));
     R.descricao=j.descricao||"";R.obs=j.observacao||"";R.duvidas=j.duvidas||"";R.ia=true;
     if(!R.itens.length)R.obs="Não reconheci alimentos nas fotos. Tente outra foto ou escreva o que comeu.";
     registrarUso("dieta_ia",{fotos:R.grandes.length,itens:R.itens.length});
@@ -3327,10 +3355,11 @@ window.refAnalisar=async()=>{
 function refSalvar(){
   const R=REF;if(!R.itens.length){flash("Adicione pelo menos um alimento (com a IA ou à mão)");return}
   const d=dietaDB(),reg={id:R.id,data:R.data,hora:R.hora,tipo:R.tipo,descricao:R.descricao||R.itens.map(x=>x.nome).join(", "),
-    itens:R.itens.map(x=>({nome:String(x.nome||"").trim()||"Alimento",g:r0(x.g),medida:x.medida||"",kcal:r0(kcalItem(x)),p:Math.round(x.p*10)/10,c:Math.round(x.c*10)/10,f:Math.round(x.f*10)/10,fib:Math.round((x.fib||0)*10)/10,...(x.conf?{conf:x.conf}:{})})),
+    itens:R.itens.map(x=>({nome:String(x.nome||"").trim()||"Alimento",g:r0(x.g),medida:x.medida||"",kcal:r0(kcalItem(x)),alc:Math.round(alcItem(x)*10)/10,p:Math.round(x.p*10)/10,c:Math.round(x.c*10)/10,f:Math.round(x.f*10)/10,fib:Math.round((x.fib||0)*10)/10,...(x.conf?{conf:x.conf}:{})})),
     fotos:R.capa?[R.capa]:(R.grandes.length?[]:(R.fotos||[])),nota:R.nota||"",obs:R.obs||"",duvidas:R.duvidas||"",ia:!!R.ia,criadoEm:R.criadoEm||new Date().toISOString(),editadoEm:new Date().toISOString()};
   const i=d.refeicoes.findIndex(x=>x.id===R.id);if(i>=0)d.refeicoes[i]=reg;else d.refeicoes.push(reg);
   guardarAlimentos(reg.itens);
+  if(R.grandes.length)fotosSalvar(reg.id,reg.data,R.grandes.slice());
   registrarUso(R.novo?"dieta_salvar":"dieta_editar",{itens:reg.itens.length});
   closeModal();REF=null;UI.dietaDia=reg.data;salvarDieta();render();
   const M=metasDieta(),T=totalDia(reg.data);
@@ -3339,7 +3368,7 @@ function refSalvar(){
 function refApagar(){
   const id=REF.id;closeModal();
   openModal(`<h2>Apagar refeição?</h2><div class="sub">${esc(REF.descricao||REF.tipo)}</div>`,[
-    {label:"Apagar",cls:"btn-del",fn:()=>{const d=dietaDB();d.refeicoes=d.refeicoes.filter(x=>x.id!==id);d.apagadas=[...d.apagadas,id].slice(-500);REF=null;salvarDieta();render();flash("Refeição apagada")}},
+    {label:"Apagar",cls:"btn-del",fn:()=>{const d=dietaDB();d.refeicoes=d.refeicoes.filter(x=>x.id!==id);fotosApagar(id);d.apagadas=[...d.apagadas,id].slice(-500);REF=null;salvarDieta();render();flash("Refeição apagada")}},
     {label:"Cancelar",cls:"btn-g",esc:true,fn:()=>abrirRef()}]);
 }
 window.refSalvar=refSalvar;
@@ -3361,7 +3390,7 @@ function htmlRepetir(){
     ${!REF.verMaisRep&&refeicoesParaRepetir("").length>=6?`<button class="btn-lk" style="min-height:40px;padding:4px 0" onclick="REF.verMaisRep=true;refRedesenha()">Ver mais refeições</button>`:""}`;
 }
 function copiarRefeicao(r){
-  REF.itens=(r.itens||[]).map(x=>({nome:x.nome,g:+x.g||0,medida:x.medida||"",kcal:+x.kcal||0,p:+x.p||0,c:+x.c||0,f:+x.f||0,fib:+x.fib||0,...(x.conf?{conf:x.conf}:{})}));
+  REF.itens=(r.itens||[]).map(x=>({nome:x.nome,g:+x.g||0,medida:x.medida||"",kcal:+x.kcal||0,...(x.alc!=null?{alc:+x.alc||0}:{}),p:+x.p||0,c:+x.c||0,f:+x.f||0,fib:+x.fib||0,...(x.conf?{conf:x.conf}:{})}));
   REF.descricao=r.descricao||"";REF.obs="";REF.duvidas="";REF.repetidaDe=r.id;if(r.fotos&&r.fotos[0]&&!REF.grandes.length)REF.capa=r.fotos[0];
 }
 window.refRepetir=id=>{const r=dietaDB().refeicoes.find(x=>x.id===id);if(!r)return;copiarRefeicao(r);if(!REF.novo)return;REF.tipo=REF.tipo||r.tipo;refRedesenha();flash("Copiada. Ajuste as gramas se precisar e salve.")};
@@ -3376,19 +3405,19 @@ function guardarAlimentos(itens){
   const A=dietaDB().alimentos, agora=new Date().toISOString();
   for(const x of itens){const g=+x.g||0,k=chaveAl(x.nome);if(!k||!(g>0))continue;
     const f=100/g, ant=A[k]||{};
-    A[k]={nome:String(x.nome).trim(),por100:{kcal:kcalItem(x)*f,p:x.p*f,c:x.c*f,f:x.f*f,fib:(x.fib||0)*f},ultimoG:g,medida:x.medida||ant.medida||"",usos:(ant.usos||0)+1,atualizado:agora}}
+    A[k]={nome:String(x.nome).trim(),por100:{kcal:kcalItem(x)*f,p:x.p*f,c:x.c*f,f:x.f*f,fib:(x.fib||0)*f,alc:alcItem(x)*f},ultimoG:g,medida:x.medida||ant.medida||"",usos:(ant.usos||0)+1,atualizado:agora}}
 }
 function listaAlimentos(busca){
   const q=chaveAl(busca), A=dietaDB().alimentos;
   return Object.entries(A).filter(([k])=>!q||k.includes(q)).sort((a,b)=>(b[1].usos||0)-(a[1].usos||0)||String(b[1].atualizado).localeCompare(String(a[1].atualizado))).map(([k,v])=>({k,...v}));
 }
-const itemDoAlimento=(a,g)=>{const k=g/100,p=a.por100;return{nome:a.nome,g,medida:a.medida&&g===a.ultimoG?a.medida:"",kcal:p.kcal*k,p:p.p*k,c:p.c*k,f:p.f*k,fib:(p.fib||0)*k,conf:"alta",deMeus:true}};
+const itemDoAlimento=(a,g)=>{const k=g/100,p=a.por100;return{nome:a.nome,g,medida:a.medida&&g===a.ultimoG?a.medida:"",kcal:p.kcal*k,p:p.p*k,c:p.c*k,f:p.f*k,fib:(p.fib||0)*k,...(p.alc!=null?{alc:p.alc*k}:{}),conf:"alta",deMeus:true}};
 function htmlMeus(){
   const n=Object.keys(dietaDB().alimentos).length;if(!n)return"";
   const l=listaAlimentos(REF.buscaAl||"").slice(0,REF.buscaAl?12:8);
   return`<span class="lbl">Meus alimentos (${n}) · toque e informe as gramas</span>
     <input id="rf-busca" type="search" placeholder="Buscar: whey, creatina, arroz…" value="${esc(REF.buscaAl||"")}" oninput="REF.buscaAl=this.value;refMeus()" autocomplete="off" enterkeyhint="search">
-    <div class="chips" id="rf-meus">${l.map(a=>`<button type="button" class="chip" onclick="refUsarAl('${a.k.replace(/'/g,"\\'")}')">${esc(a.nome)} <small>${r0(a.ultimoG)} g</small></button>`).join("")||`<span class="sub">Nada com esse nome ainda.</span>`}</div>`;
+    <div class="chips" id="rf-meus">${l.map(a=>`<button type="button" class="chip" onclick="refUsarAl('${a.k.replace(/'/g,"\\'")}')">${esc(a.nome)} <small>${r0(a.ultimoG)} ${unidade(a.nome)}</small></button>`).join("")||`<span class="sub">Nada com esse nome ainda.</span>`}</div>`;
 }
 window.refMeus=()=>{const el=$("#rf-meus");if(!el)return;const t=document.createElement("div");t.innerHTML=htmlMeus();const n=t.querySelector("#rf-meus");if(n)el.innerHTML=n.innerHTML};
 window.refUsarAl=k=>{const a=dietaDB().alimentos[k];if(!a)return;REF.itens.push(itemDoAlimento(a,r0(a.ultimoG)||100));REF.buscaAl="";refRedesenha();
@@ -3397,7 +3426,7 @@ window.refUsarAl=k=>{const a=dietaDB().alimentos[k];if(!a)return;REF.itens.push(
 window.dietaAlimentos=()=>{
   const l=listaAlimentos("");
   openModal(`<h2>Meus alimentos</h2><div class="sub" style="line-height:1.5">Guardados das refeições que você salvou. Valores por 100 g. Para corrigir um, lance de novo numa refeição com o mesmo nome: o mais recente vale.</div>
-    <div id="al-lista">${l.length?l.map(a=>`<div class="mrow"><span style="color:var(--tx);min-width:0"><b style="font-size:14.5px">${esc(a.nome)}</b><br><small class="d" style="color:var(--dim);font-size:13px">${r0(kcalItem(a.por100))} kcal · P ${fmt1(a.por100.p)} · C ${fmt1(a.por100.c)} · G ${fmt1(a.por100.f)} · último ${r0(a.ultimoG)} g</small></span>
+    <div id="al-lista">${l.length?l.map(a=>`<div class="mrow"><span style="color:var(--tx);min-width:0"><b style="font-size:14.5px">${esc(a.nome)}</b><br><small class="d" style="color:var(--dim);font-size:13px">${r0(kcalItem(a.por100))} kcal · P ${fmt1(a.por100.p)} · C ${fmt1(a.por100.c)} · G ${fmt1(a.por100.f)} · último ${r0(a.ultimoG)} ${unidade(a.nome)}</small></span>
       <button class="ib" aria-label="Apagar ${esc(a.nome)}" onclick="dietaApagarAl('${a.k.replace(/'/g,"\\'")}')">${ic("trash",18)}</button></div>`).join(""):`<div class="empty">Ainda vazio. Salve uma refeição e os alimentos dela aparecem aqui.</div>`}</div>`,
     [{label:"Fechar",cls:"btn-g",esc:true}]);
 };
