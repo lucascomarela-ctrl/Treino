@@ -1952,7 +1952,7 @@ function vDash(){
   if(!DB.sessions.length)return `<h1>Evolução</h1><div class="empty">Sem dados ainda.<br>Importe seu backup na aba <b>Backup</b>. O histórico fica salvo no aparelho e esta tela passa a incluir cada treino novo que você registrar.</div>`;
   if(!UI.ini){UI.fim=todayISO();UI.ini=isoD(ts(UI.fim)-365*DAY);UI.per="12m"}
   const S=DB.sessions.filter(s=>s.data>=UI.ini&&s.data<=UI.fim).sort((a,b)=>a.data.localeCompare(b.data));
-  const M=DB.measures.filter(m=>m.data>=UI.ini&&m.data<=UI.fim).sort((a,b)=>a.data.localeCompare(b.data));
+  const M=medidasTodas().filter(m=>m.data>=UI.ini&&m.data<=UI.fim).sort((a,b)=>a.data.localeCompare(b.data));
   const dias=Math.max(1,(ts(UI.fim)-ts(UI.ini))/DAY),semanas=dias/7;
   /* período anterior, mesma duração, imediatamente antes — base dos ▲▼ */
   const pFim=isoD(ts(UI.ini)-DAY),pIni=isoD(ts(UI.ini)-(dias+1)*DAY);
@@ -1961,7 +1961,7 @@ function vDash(){
   const tonAt=S.reduce((a,s)=>a+tonelagemSessao(s),0),tonAnt=P.reduce((a,s)=>a+tonelagemSessao(s),0);
   const freqAt=S.length/semanas,freqAnt=P.length/semanas;
   const dTon=tonAnt>0?((tonAt-tonAnt)/tonAnt)*100:null;
-  const byDesc=[...DB.measures].sort((a,b)=>b.data.localeCompare(a.data));
+  const byDesc=medidasTodas().sort((a,b)=>b.data.localeCompare(a.data));
   const lastM=byDesc.find(m=>m.data<=UI.fim&&m.peso!=null),lastG=byDesc.find(m=>m.data<=UI.fim&&m.gordura!=null);
   const cp=M.filter(m=>m.peso!=null),cg=M.filter(m=>m.gordura!=null);
   const dPeso=cp.length>1?cp[cp.length-1].peso-cp[0].peso:null;
@@ -2210,7 +2210,7 @@ function formMedida(nm,ord){
   </div>`;
 }
 function vMed(){
-  const ord=[...DB.measures].sort((a,b)=>b.data.localeCompare(a.data));
+  const ord=medidasTodas().sort((a,b)=>b.data.localeCompare(a.data));
   const nm=UI.novaMed;if(!nm.fitas)nm.fitas={};
   const aberto=UI.medForm||!ord.length;
   let h=`<div class="ch" style="align-items:flex-end"><div><h1>Medidas</h1><div class="sub">${ord.length} registro${ord.length===1?"":"s"}${ord[0]?` · último em ${brDate(ord[0].data)}`:""}</div></div>
@@ -2240,12 +2240,29 @@ function vMed(){
     h+=`<span class="secl">Registros</span><div class="card" style="padding:4px 4px 4px 14px">${ord.slice(0,UI.qtdMed||15).map(m=>`<div class="mrec">
       <span class="dt">${brDate(m.data)}</span>
       <span class="vl">${m.peso!=null?fmt1(m.peso)+" kg":"·"}${m.gordura!=null?` · ${fmt1(m.gordura)}%`:""}</span>
-      ${temFitas(m)?`<span class="mini-tag">fitas</span>`:""}
-      <button class="ib" aria-label="Apagar registro de ${brDate(m.data)}" onclick="apagarMed(${DB.measures.indexOf(m)})">${ic("trash",17)}</button></div>`).join("")}</div>`;
+      ${temFitas(m)?`<span class="mini-tag">fitas</span>`:""}${m.fonte==="saude"||m.saude?`<span class="mini-tag">Saúde</span>`:""}
+      ${m.fonte==="saude"?`<span style="width:40px;flex:none"></span>`:`<button class="ib" aria-label="Apagar registro de ${brDate(m.data)}" onclick="apagarMed(${m._i})">${ic("trash",17)}</button>`}</div>`).join("")}</div>`;
     if((UI.qtdMed||15)<ord.length)h+=`<button class="btn-g btn-w" onclick="UI.qtdMed=(UI.qtdMed||15)+30;render()">Mostrar mais (${ord.length-(UI.qtdMed||15)} restantes)</button>`;
   }
   return h;
 }
+/* 20/12/2026: medidas = as lançadas à mão + peso e composição do Apple Saúde (aba Saúde: peso, % de gordura,
+   massa magra). Mesmo dia: vale o lançado à mão e o Saúde só completa o que faltar. Sem % de gordura mas com
+   massa magra, a gordura sai de 1 − magra/peso. Registros do Saúde não se apagam aqui (vêm de lá). */
+function medidasTodas(){
+  const porDia=new Map();
+  DB.measures.forEach((x,i)=>{const o={...x,_i:i};const ant=porDia.get(x.data);if(!ant||ant.fonte==="saude")porDia.set(x.data,o)});
+  if(SAU&&SAU.dias)for(const [d,v] of Object.entries(SAU.dias)){
+    if(!v||(v.peso==null&&v.gorduraPct==null&&v.massaMagra==null))continue;
+    const peso=v.peso!=null?+v.peso:null;let gord=v.gorduraPct!=null?+v.gorduraPct:null;
+    if(gord==null&&v.massaMagra!=null&&peso>0)gord=(1-v.massaMagra/peso)*100;
+    const m=porDia.get(d);
+    if(m){if(m.peso==null&&peso!=null){m.peso=peso;m.saude=true}if(m.gordura==null&&gord!=null){m.gordura=gord;m.saude=true}}
+    else if(peso!=null||gord!=null)porDia.set(d,{id:"saude-"+d,data:d,peso,gordura:gord,fonte:"saude"});
+  }
+  return [...porDia.values()];
+}
+
 window.salvarMedida=()=>{
   const nm=UI.novaMed;
   const fitas={};for(const [k,v] of Object.entries(nm.fitas||{})){const x=num(v);if(isFinite(x)&&x>0)fitas[k]=x}
@@ -2388,7 +2405,7 @@ function vInicio(){
   }
 
   let ult=null;for(const s of DB.sessions)if(!ult||s.data>ult.data)ult=s;
-  let mU=null;for(const m of DB.measures)if(!mU||m.data>mU.data)mU=m;
+  let mU=null;for(const m of medidasTodas())if(!mU||m.data>mU.data)mU=m;
   const n30=DB.sessions.filter(s=>s.data>isoD(tH-30*DAY)).length;
   const tile=(id,icn,tit,sub)=>`<button class="htile" onclick="irPara('${id}')"><span class="ic">${ic(icn,19)}</span><b>${tit}</b><small>${sub}</small></button>`;
   h+=`<span class="secl">Atalhos</span><div class="htiles">
@@ -3067,7 +3084,7 @@ const r0=n=>Math.round(Number(n)||0);
 const milharD=n=>r0(n).toLocaleString("pt-BR");
 function pesoDieta(){
   const p=dietaDB().perfil;if(num(p.pesoManual)>0)return{kg:num(p.pesoManual),fonte:"digitado"};
-  let m=null;for(const x of DB.measures)if(x.peso!=null&&(!m||x.data>m.data))m=x;
+  let m=null;for(const x of medidasTodas())if(x.peso!=null&&(!m||x.data>m.data))m=x;
   return m?{kg:Number(m.peso),fonte:"Medidas, "+brDate(m.data)}:{kg:null,fonte:""};
 }
 /* gasto do dia pelo Apple Saúde: média de ativa + repouso dos últimos 14 dias com os dois valores */
@@ -3165,6 +3182,7 @@ function vDieta(){
         ${ic("chevR",18,2.2)}</button>`}
   }else h+=`<div class="empty">Nenhuma refeição neste dia.<br>Tire a foto do prato (até 3 ângulos) e a IA calcula os macros.</div>`;
   if(M)h+=cartaoSemana(dia,M);
+  h+=cartaoDeficit(dia,M);
   return h;
 }
 /* saldo da semana (17/12/2026): segunda a domingo. O que vale é fechar a semana na meta (7 × meta do dia):
@@ -3185,6 +3203,44 @@ function semanaDieta(dia,M){
 }
 function saldoTxt(v){return Math.abs(v)<25?"na meta":v>0?`${milharD(v)} kcal abaixo`:`${milharD(-v)} kcal acima`}
 function classeSaldo(v,obj){if(Math.abs(v)<25)return"neu";const bom=obj==="superavit"?v<0:v>0;return obj==="manter"?(Math.abs(v)<700?"neu":"pr"):bom?"up":"pr"}
+/* déficit real (20/12/2026): gasto do Apple Saúde (ativa + repouso) menos o consumo registrado, por dia e por
+   semana (seg a dom). Só entram dias com os dois dados. Hoje é parcial (o gasto ainda está correndo).
+   Gordura estimada: 7.700 kcal ≈ 1 kg. */
+function gastoDia(iso){const d=SAU&&SAU.dias&&SAU.dias[iso];return d&&d.kcalAtiva>0&&d.kcalRepouso>0?d.kcalAtiva+d.kcalRepouso:null}
+function deficitSemana(seg){const dias=[];for(let i=0;i<7;i++){const iso=isoD(ts(seg)+i*DAY),g=gastoDia(iso),reg=refeicoesDoDia(iso).length>0,c=totalDia(iso).kcal;
+  dias.push({iso,g,c,reg,def:g!=null&&reg?g-c:null,hoje:iso===todayISO(),futuro:iso>todayISO()})}
+  const ok=dias.filter(x=>x.def!=null&&!x.hoje);return{seg,dias,ok,total:ok.reduce((a,x)=>a+x.def,0),gasto:ok.reduce((a,x)=>a+x.g,0),cons:ok.reduce((a,x)=>a+x.c,0)}}
+function cartaoDeficit(dia,M){
+  if(!SAU||!SAU.dias)return"";
+  const d0=new Date(dia+"T12:00:00"),seg=isoD(d0.getTime()-((d0.getDay()+6)%7)*DAY),S=deficitSemana(seg);
+  const temAlgum=S.dias.some(x=>x.def!=null);if(!temAlgum)return"";
+  const objDef=M&&M.aj<0?-M.aj:M&&M.aj>0?-M.aj:0; /* déficit desejado por dia (negativo = superávit) */
+  const mx=Math.max(300,...S.dias.map(x=>Math.abs(x.def||0)),Math.abs(objDef));
+  const cor=v=>v>=0?"var(--green)":"var(--gold)";
+  const fmtD=v=>(v>=0?"−":"+")+milharD(Math.abs(v));
+  let h=`<span class="secl">Déficit real · gasto do Apple Saúde − consumo</span><div class="card">
+    <div class="ch" style="align-items:flex-end"><div><span class="over">Semana ${brDate(S.seg).slice(0,5)} a ${brDate(isoD(ts(S.seg)+6*DAY)).slice(0,5)}</span>
+      <div class="d" style="font-size:30px;font-weight:700;line-height:1.1;color:${S.ok.length?cor(S.total):"var(--dim)"}">${S.ok.length?(S.total>=0?"Déficit ":"Superávit ")+milharD(Math.abs(S.total)):"·"}<span style="font-size:15px;color:var(--dim);font-weight:600"> kcal</span></div></div>
+      ${S.ok.length?`<div style="text-align:right"><span class="dp ${S.total>=0?"up":"pr"}">≈ ${fmt1(Math.abs(S.total)/7700)} kg de gordura</span></div>`:""}</div>
+    <div class="sub" style="margin-top:4px">${S.ok.length?`${S.ok.length} dia${S.ok.length>1?"s":""} fechado${S.ok.length>1?"s":""} · média ${fmtD(S.total/S.ok.length)} kcal/dia${objDef?` · alvo ${fmtD(objDef)}`:""} · gasto ${milharD(S.gasto)} − consumo ${milharD(S.cons)}`:"Nenhum dia fechado com gasto e consumo ainda."}</div>
+    <div style="position:relative;height:110px;margin-top:12px;display:flex;gap:6px">
+      <div style="position:absolute;left:0;right:0;top:55px;border-top:1px solid var(--line2)"></div>
+      ${objDef?`<div style="position:absolute;left:0;right:0;top:${55-objDef/mx*52}px;border-top:1px dashed var(--line2)"></div>`:""}
+      ${S.dias.map(x=>{if(x.def==null)return`<span style="flex:1"></span>`;const hgt=Math.max(3,Math.abs(x.def)/mx*52);
+        return`<button aria-label="${brDate(x.iso)}" onclick="UI.dietaDia='${x.iso}';render()" style="flex:1;min-height:0;height:100%;padding:0;border:0;background:none;position:relative">
+          <i style="position:absolute;left:0;right:0;${x.def>=0?`bottom:55px`:`top:55px`};height:${hgt}px;border-radius:5px;background:${cor(x.def)};opacity:${x.hoje?.45:1}"></i></button>`}).join("")}</div>
+    <div style="display:flex;gap:6px;margin-top:4px">${S.dias.map(x=>`<span style="flex:1;text-align:center;font-size:11px;color:${x.iso===dia?"var(--acc-tx)":"var(--faint)"}">${"DSTQQSS"[new Date(x.iso+"T12:00").getDay()]}</span>`).join("")}</div>
+    <div style="display:flex;gap:6px">${S.dias.map(x=>`<span class="d" style="flex:1;text-align:center;font-size:11px;color:${x.def==null?"var(--faint)":cor(x.def)}">${x.def==null?"·":(x.def>=0?"−":"+")+(Math.abs(x.def)>=1000?fmt1(Math.abs(x.def)/1000)+"k":r0(Math.abs(x.def)))}</span>`).join("")}</div>`;
+  const D=S.dias.find(x=>x.iso===dia);
+  if(D&&D.def!=null)h+=`<div class="meta" style="margin-top:12px;font-size:13.5px;line-height:1.5"><b>${dia===todayISO()?"Hoje (parcial)":brDate(dia)}</b>: gasto ${milharD(D.g)} − consumo ${milharD(D.c)} = <b style="color:${cor(D.def)}">${D.def>=0?"déficit":"superávit"} de ${milharD(Math.abs(D.def))} kcal</b></div>`;
+  else if(D&&D.g==null&&!D.futuro)h+=`<div class="sub" style="margin-top:10px">Sem gasto do Apple Saúde para ${dia===todayISO()?"hoje ainda":brDate(dia)}.</div>`;
+  /* 4 semanas anteriores */
+  const ant=[];for(let k=1;k<=4;k++){const s=deficitSemana(isoD(ts(seg)-7*k*DAY));if(s.ok.length)ant.push(s)}
+  if(ant.length)h+=`<div class="gt">Semanas anteriores</div>${ant.map(s=>`<div class="mrow"><span>${brDate(s.seg).slice(0,5)} a ${brDate(isoD(ts(s.seg)+6*DAY)).slice(0,5)} <small style="color:var(--faint)">${s.ok.length} d</small></span><b class="d" style="color:${cor(s.total)}">${s.total>=0?"déficit":"superávit"} ${milharD(Math.abs(s.total))} <small style="color:var(--dim);font-weight:500">≈ ${fmt1(Math.abs(s.total)/7700)} kg</small></b></div>`).join("")}`;
+  h+=`<div class="sub" style="margin-top:10px;line-height:1.45">Verde = comeu menos do que gastou. Só contam dias com gasto do Saúde e refeições registradas; hoje fica claro até o dia fechar.</div></div>`;
+  return h;
+}
+
 function cartaoSemana(dia,M){
   const S=semanaDieta(dia,M), obj=dietaDB().perfil.objetivo;
   let h=`<span class="secl">Semana · ${brDate(S.seg).slice(0,5)} a ${brDate(S.dom).slice(0,5)}</span><div class="card">`;

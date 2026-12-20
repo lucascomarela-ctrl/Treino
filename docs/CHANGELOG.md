@@ -1,5 +1,9 @@
 # Changelog
 
+## 20/12/2026 · Medidas com Apple Saúde e déficit real na Dieta (publicado no oficial)
+- Medidas, Evolução, Início e o peso da Dieta passam a usar também peso, % de gordura e massa magra do Apple Saúde (`medidasTodas`). Mesmo dia: vale o lançado à mão, o Saúde completa o que faltar; sem % de gordura, sai da massa magra. Registros do Saúde têm a etiqueta "Saúde" e não se apagam aqui.
+- Dieta: cartão **Déficit real** = gasto do Apple Saúde (ativa + repouso) − consumo registrado. Semana seg a dom com total, média por dia contra o alvo, estimativa em kg de gordura (7.700 kcal/kg), barras por dia (verde déficit, dourado superávit, hoje parcial), detalhe do dia escolhido e as 4 semanas anteriores.
+
 ## 20/12/2026 · Dieta: álcool nas calorias, ml para bebidas e fotos em boa resolução (publicado no oficial)
 - Álcool conta 7 kcal/g. Campo `alc` no item (vem da IA quando ela mandar `alcoolG`). Sem o campo, em bebida alcoólica o app usa a diferença entre a kcal informada e os macros, ou volume × teor típico (cerveja 4,5%, vinho 12%, destilado 40%). Corrige as cervejas que davam 114 kcal em vez de ~470. Mostrado discreto no item ("Álc.") e no cartão do dia.
 - Bebidas aparecem em ml em vez de g (mesmo número).
