@@ -1,5 +1,9 @@
 # Changelog
 
+## 23/12/2026 · Nomes dos exercícios com iniciais maiúsculas (publicado no oficial)
+- Cada palavra do nome começa com maiúscula ("Agachamento livre" vira "Agachamento Livre"), no histórico, no plano, no treino em andamento, nas sugestões e nos nomes novos (`maiusc` dentro de `normNome`). Marcadores `[barras]` e `[seg]` não mudam.
+- Os dados salvos são acertados ao abrir o app e sobem para a nuvem uma vez, só depois de conferir a versão da nuvem (`nomesMudaram`). Grupamento, família, recordes e volume conferidos iguais com o backup de 267 sessões.
+
 ## 23/12/2026 · Medidas: pesagem errada não valida mais outra pesagem errada (publicado no oficial)
 - O filtro de 20/12 comparava cada leitura com os dias vizinhos. Com três pesagens altas em dezembro, elas viraram maioria na quinzena: passaram a valer e a certa era descartada.
 - Agora (`diasSaudeOk`) cada leitura do Saúde é comparada com a última aceita e com a mediana das 5 últimas aceitas; cai se fugir das duas (peso 6%, gordura 4 p.p., com folga maior depois de 30 dias sem leitura válida). Peso lançado à mão sempre vale. O dado bruto do Saúde não é alterado.

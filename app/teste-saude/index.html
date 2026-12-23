@@ -471,10 +471,13 @@ const e1rm=(c,r)=>r>0?c*(1+r/30):c;
 const num=v=>{if(typeof v==="number")return v;const s=String(v??"").trim().replace(/\s+/g,"").replace(",",".");return s===""?NaN:Number(s)};
 
 /* nome de máquina: suprime especificações (ex.: "Amarelas") */
-const normNome=n=>String(n||"")
+/* 23/12/2026: nome de exercício com cada palavra em maiúscula ("Agachamento livre" vira "Agachamento Livre").
+   Só a primeira letra muda; marcadores entre colchetes ([barras], [seg]) ficam como estão. */
+const maiusc=n=>n.replace(/(^|[\s(\/\\+-])(\p{Ll})/gu,(_,a,l)=>a+l.toUpperCase());
+const normNome=n=>maiusc(String(n||"")
   .replace(/\s*\bamarel[ao]s?\b/gi,"")
   .replace(/\s*\((?:amarel[ao]s?|pret[ao]s?|nova?s?|velha?s?)?\)/gi,"")
-  .replace(/\s{2,}/g," ").trim();
+  .replace(/\s{2,}/g," ").trim());
 
 let flashT=null;
 function flash(msg){const f=$("#flash");f.textContent=msg;f.classList.add("on");clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove("on"),2200)}
@@ -763,7 +766,7 @@ function saudeSoNuvem(){try{return localStorage.getItem(SO_NUVEM)==="1"}catch(e)
 function aplicarDadosNuvem(d){
   DB={sessions:d.sessions||[],measures:d.measures||[],plan:d.plan||null,patches:d.patches||[],...(d.dieta?{dieta:d.dieta}:{})};
   if(d.saude&&d.saude.v===1&&d.saude.dias){SAU=d.saude;try{localStorage.setItem("treino-saude-v1",JSON.stringify(SAU))}catch(e){try{localStorage.removeItem("treino-saude-v1");localStorage.setItem("treino-saude-sonuvem","1")}catch(_){}}}
-  normalizeAll();try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
+  nomesMudaram=false;normalizeAll();try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
 }
 async function nuvemFetch(c,caminho,op){
   const r=await fetch(c.url+caminho,{...op,headers:{Authorization:"Bearer "+(c.token||await contaAcesso()),...(op&&op.body?{"Content-Type":"application/json"}:{})}});
@@ -787,7 +790,7 @@ async function enviarNuvem(){
       const {r,j}=await nuvemFetch(c,"/dados",{method:"POST",body:JSON.stringify({dados:exportPayload(),base,aparelho:navigator.userAgent.slice(0,80)})});
       if(r.status===409&&j.dados){aplicarDadosNuvem(juntarDados(exportPayload(),j.dados));base=j.versao;juntou=true;continue}
       if(!r.ok)throw new Error(j.erro||("servidor respondeu "+r.status));
-      Object.assign(NUV,{versao:j.versao,gravadoEm:j.gravadoEm,sujo:false,substituir:false,erro:null});gravarNuv();
+      Object.assign(NUV,{versao:j.versao,gravadoEm:j.gravadoEm,sujo:false,substituir:false,erro:null});gravarNuv();nomesMudaram=false;
       if(juntou)render();
       return true;
     }
@@ -802,14 +805,14 @@ async function puxarNuvem(){
     const ult=v.j.versoes&&v.j.versoes[0];
     if(!ult){if(DB.sessions.length)await enviarNuvem();return}
     NUV.checado=new Date().toISOString();
-    if(ult.versao===NUV.versao&&!(saudeSoNuvem()&&!SAU)){NUV.erro=null;gravarNuv();return}
+    if(ult.versao===NUV.versao&&!(saudeSoNuvem()&&!SAU)){NUV.erro=null;gravarNuv();if(nomesMudaram)persist();return}
     const {r,j}=await nuvemFetch(c,"/dados");
     if(!r.ok||!j.dados)throw new Error(j.erro||("servidor respondeu "+r.status));
     if(NUV.versao==null&&DB.sessions.length){
       /* primeira vez neste aparelho com dados dos dois lados: junta e sobe */
       aplicarDadosNuvem(juntarDados(exportPayload(),j.dados));NUV.versao=j.versao;gravarNuv();render();await enviarNuvem();return;
     }
-    aplicarDadosNuvem(j.dados);Object.assign(NUV,{versao:j.versao,gravadoEm:j.gravadoEm,erro:null});gravarNuv();render();
+    aplicarDadosNuvem(j.dados);Object.assign(NUV,{versao:j.versao,gravadoEm:j.gravadoEm,erro:null});gravarNuv();if(nomesMudaram)persist();render();
   }catch(e){NUV.erro=String(e&&e.message||e);gravarNuv()}
 }
 window.sincronizarAgora=async()=>{flash("Sincronizando…");if(NUV.sujo)await enviarNuvem();else await puxarNuvem();
@@ -826,7 +829,15 @@ function diagTela(){
     const ios=(navigator.userAgent.match(/OS (\d+[_\d]*)/)||[])[1]||"?";
     return`<div class="sub" style="margin-top:6px;opacity:.6">Tela: ${innerWidth}x${innerHeight} · vv ${vv?Math.round(vv.height):"-"} · tela ${screen.width}x${screen.height} · shell ${sh?Math.round(sh.getBoundingClientRect().height):"-"} · nav ${nv?Math.round(nv.getBoundingClientRect().bottom):"-"} · seg ${Math.round(sb)} · ${navigator.standalone?"ícone":"navegador"} · iOS ${ios.replace(/_/g,".")}</div>`}catch(e){return""}
 }
-function normalizeAll(){for(const s of DB.sessions)for(const ex of (s.exercicios||[]))ex.nome=normNome(ex.nome)}
+/* padroniza os nomes no histórico e no plano. nomesMudaram: a cópia da nuvem ainda tem nome antigo.
+   Quem grava é o puxarNuvem, só depois de conferir a versão da nuvem: um aparelho desatualizado
+   não pode subir a cópia velha por cima da nova só por causa da troca de nomes. */
+var nomesMudaram;
+function normalizeAll(){
+  const acertar=ex=>{const n=normNome(ex.nome);if(n!==ex.nome){ex.nome=n;nomesMudaram=true}};
+  for(const s of DB.sessions)(s.exercicios||[]).forEach(acertar);
+  for(const t of ((DB.plan&&DB.plan.treinos)||[]))(t.exercicios||[]).forEach(acertar);
+}
 normalizeAll();
 
 /* ==================== correção de dados (idempotente) ====================
@@ -1275,7 +1286,7 @@ function familiaInfo(nome){
   let r=FAM_CACHE.get(n);if(r)return r;
   const k=FAM_LIMPA(n);
   r={key:k,label:n,regra:false};
-  for(const [f,re] of FAMILIAS)if(re.test(k)){r={key:f,label:f,regra:true};break}
+  for(const [f,re] of FAMILIAS)if(re.test(k)){r={key:f,label:maiusc(f),regra:true};break}
   FAM_CACHE.set(n,r);return r;
 }
 const familiaDe=n=>familiaInfo(n).key;
@@ -1322,7 +1333,8 @@ function carregarRascunho(){
   try{
     const raw=localStorage.getItem(DRAFT_KEY);if(!raw)return false;
     const j=JSON.parse(raw);
-    if(j&&j.novo&&Array.isArray(j.novo.exercicios)&&rascunhoTemConteudo(j.novo)){UI.novo=j.novo;return true}
+    if(j&&j.novo&&Array.isArray(j.novo.exercicios)&&rascunhoTemConteudo(j.novo)){
+      UI.novo=j.novo;for(const ex of UI.novo.exercicios)ex.nome=normNome(ex.nome);return true}
   }catch(e){}
   return false;
 }
@@ -1453,7 +1465,7 @@ function cardFoco(n,ei){
       <button class="chk${x.ok?" on":""}" aria-label="${x.ok?"Série feita":"Marcar série como feita"}" onclick="toggleSerie(${ei},${si})">${ic("check",22,x.ok?2.8:2.4)}</button>
     </div>`}).join("");
   const nomeHTML=editar
-    ?`<input data-exname placeholder="Nome do exercício" value="${esc(ex.nome)}" autocomplete="off"
+    ?`<input data-exname placeholder="Nome do exercício" value="${esc(ex.nome)}" autocomplete="off" autocapitalize="words"
         oninput="sugerir(${ei},this)" onfocus="sugerir(${ei},this)" onblur="blurNomeEx(${ei})"><div class="sug" id="sug-${ei}"></div>`
     :`<button class="ext" aria-label="Renomear exercício" onclick="renomearEx(${ei})"><b>${esc(ex.nome)}</b>${ic("pencil",15)}</button>`;
   return `<section class="card exc" aria-label="Exercício atual">
