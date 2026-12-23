@@ -1,5 +1,10 @@
 # Changelog
 
+## 23/12/2026 · Medidas: pesagem errada não valida mais outra pesagem errada (publicado no oficial)
+- O filtro de 20/12 comparava cada leitura com os dias vizinhos. Com três pesagens altas em dezembro, elas viraram maioria na quinzena: passaram a valer e a certa era descartada.
+- Agora (`diasSaudeOk`) cada leitura do Saúde é comparada com a última aceita e com a mediana das 5 últimas aceitas; cai se fugir das duas (peso 6%, gordura 4 p.p., com folga maior depois de 30 dias sem leitura válida). Peso lançado à mão sempre vale. O dado bruto do Saúde não é alterado.
+- A aba Saúde (cartão de peso e análises) usa o mesmo filtro; antes mostrava a leitura bruta.
+
 ## 20/12/2026 · Medidas: descarta pesagem fora da curva do Saúde (publicado no oficial)
 - Peso do Apple Saúde mais de 6% longe da mediana dos 15 dias antes e depois (gordura: 4 p.p.) é ignorado nas Medidas, na Evolução e na Dieta. Caso real: 87,2 kg em 18/12 entre dias de ~80 kg.
 

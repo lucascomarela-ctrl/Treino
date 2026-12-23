@@ -2249,23 +2249,36 @@ function vMed(){
 /* 20/12/2026: medidas = as lançadas à mão + peso e composição do Apple Saúde (aba Saúde: peso, % de gordura,
    massa magra). Mesmo dia: vale o lançado à mão e o Saúde só completa o que faltar. Sem % de gordura mas com
    massa magra, a gordura sai de 1 − magra/peso. Registros do Saúde não se apagam aqui (vêm de lá). */
-/* 20/12/2026: leitura do Saúde muito fora das vizinhas (±15 dias) é descartada: peso > 6% da mediana, gordura > 4 p.p.
-   O Atalho agrupa por dia e às vezes junta pesagens de outra pessoa ou de outra fonte (ex.: 87,2 kg entre dias de 80). */
-function foraDaCurva(dias,k,d,v,lim,rel){
-  const ini=isoD(ts(d)-15*DAY),fim=isoD(ts(d)+15*DAY),l=[];
-  for(const x in dias)if(x!==d&&x>=ini&&x<=fim&&dias[x][k]!=null)l.push(+dias[x][k]);
-  if(l.length<3)return false;l.sort((a,b)=>a-b);const med=l[l.length>>1];
-  return rel?Math.abs(v-med)/med>lim:Math.abs(v-med)>lim;
+/* 23/12/2026: cada leitura do Saúde é comparada com a última ACEITA e com a mediana das 5 últimas aceitas; só cai se fugir das duas (as lançadas à mão
+   sempre valem e servem de âncora). Antes a mediana usava os dias vizinhos, e pesagens erradas na mesma quinzena
+   validavam umas às outras e derrubavam a certa.
+   Limite: peso 6%, gordura 4 p.p.; depois de 30 dias sem leitura válida cresce aos poucos (até o dobro), para aceitar mudança real.
+   Devolve uma cópia dos dias sem as leituras recusadas; o dado bruto em SAU.dias não muda. */
+function diasSaudeOk(){
+  const D=Object.assign({},(SAU&&SAU.dias)||{});
+  for(const [k,km,lim,rel] of [["peso","peso",0.06,true],["gorduraPct","gordura",4,false]]){
+    const mao={};for(const m of DB.measures)if(m[km]!=null&&isFinite(+m[km]))mao[m.data]=+m[km];
+    const ds=[...new Set([...Object.keys(mao),...Object.keys(D).filter(d=>D[d]&&D[d][k]!=null)])].sort();
+    const ok=[];let ultimo=null;
+    for(const d of ds){
+      if(D[d]&&D[d][k]!=null&&ok.length>=3){
+        const v=+D[d][k],l=ok.slice(-5).sort((a,b)=>a-b),med=l[l.length>>1];
+        const gap=(ts(d)-ts(ultimo))/DAY,folga=lim*Math.min(2,1+Math.max(0,gap-30)/90);
+        const ant=ok[ok.length-1],longe=r=>Math.abs(v-r)/(rel?r:1)>folga;
+        if(longe(med)&&longe(ant)){D[d]=Object.assign({},D[d]);delete D[d][k];if(mao[d]==null)continue}
+      }
+      ok.push(mao[d]!=null?mao[d]:+D[d][k]);ultimo=d;
+    }
+  }
+  return D;
 }
 
 function medidasTodas(){
   const porDia=new Map();
   DB.measures.forEach((x,i)=>{const o={...x,_i:i};const ant=porDia.get(x.data);if(!ant||ant.fonte==="saude")porDia.set(x.data,o)});
-  if(SAU&&SAU.dias)for(const [d,v] of Object.entries(SAU.dias)){
+  if(SAU&&SAU.dias)for(const [d,v] of Object.entries(diasSaudeOk())){
     if(!v||(v.peso==null&&v.gorduraPct==null&&v.massaMagra==null))continue;
-    let peso=v.peso!=null?+v.peso:null,gord=v.gorduraPct!=null?+v.gorduraPct:null;
-    if(peso!=null&&foraDaCurva(SAU.dias,"peso",d,peso,0.06,true))peso=null;
-    if(gord!=null&&foraDaCurva(SAU.dias,"gorduraPct",d,gord,4,false))gord=null;
+    const peso=v.peso!=null?+v.peso:null;let gord=v.gorduraPct!=null?+v.gorduraPct:null;
     if(gord==null&&v.massaMagra!=null&&peso>0)gord=(1-v.massaMagra/peso)*100;
     const m=porDia.get(d);
     if(m){if(m.peso==null&&peso!=null){m.peso=peso;m.saude=true}if(m.gordura==null&&gord!=null){m.gordura=gord;m.saude=true}}
@@ -2762,7 +2775,7 @@ const mediaDe=(l,k)=>{const v=l.map(d=>d[k]).filter(x=>x!=null&&isFinite(x));ret
 /* ===== Análises do histórico do Saúde (05/12/2026): tendência mensal, comparativos e relação com os treinos ===== */
 function analisesSaude(){
   if(!SAU||!SAU.dias)return "";
-  const D=SAU.dias, fim=SAU.ate||todayISO(), F=ts(fim);
+  const D=diasSaudeOk(), fim=SAU.ate||todayISO(), F=ts(fim);
   const dia=i=>isoD(F-i*DAY);
   const val=(d,k)=>{const x=D[d];if(!x)return null;if(k==="sono")return x.sono&&x.sono.total>0?x.sono.total/60:null;if(k==="profundo")return x.sono&&x.sono.profundo?x.sono.profundo/60:null;const v=x[k];return v!=null&&isFinite(v)?v:null};
   const med=(k,a,b)=>{let s=0,n=0;for(let i=a;i<b;i++){const v=val(dia(i),k);if(v!=null){s+=v;n++}}return n?s/n:null};
@@ -2836,7 +2849,7 @@ function vSaude(){
     <button class="btn-g btn-w" style="min-height:48px;margin-top:8px" onclick="configurarSaude()">Configurar busca automática</button></div>${entrada}`;
   const P=UI.saudePer||30, fim=SAU.ate||todayISO();
   const MM=UI.saudeMM?(P<=30?7:30):0;
-  const dias=[];for(let i=P-1;i>=0;i--){const iso=isoD(ts(fim)-i*DAY);dias.push(Object.assign({dia:iso},SAU.dias[iso]||{}))}
+  const DS=diasSaudeOk(), dias=[];for(let i=P-1;i>=0;i--){const iso=isoD(ts(fim)-i*DAY);dias.push(Object.assign({dia:iso},DS[iso]||{}))}
   const ds=dias.map(d=>Object.assign({dia:d.dia},d.sono||{}));
   const dsH=ds.map(d=>({dia:d.dia,profundo:(d.profundo||0)/60,leve:(d.leve||0)/60,dormindo:(d.dormindo||0)/60,rem:(d.rem||0)/60}));
   const comSono=ds.filter(d=>d.total>0);
@@ -2846,7 +2859,7 @@ function vSaude(){
   const relog=v=>v==null?"—":`${String(Math.floor(v/60)%24).padStart(2,"0")}:${String(Math.round(v%60)).padStart(2,"0")}`;
   const mAt=mediaDe(dias,"kcalAtiva"), mRep=mediaDe(dias,"kcalRepouso"), mPas=mediaDe(dias,"passos"), mEx=mediaDe(dias,"exercicioMin"), mKm=mediaDe(dias,"km");
   const metaOk=dias.filter(d=>d.metaKcal&&d.kcalAtiva>=d.metaKcal).length, comMeta=dias.filter(d=>d.metaKcal).length;
-  const ult=k=>{for(let i=dias.length-1;i>=0;i--)if(dias[i][k]!=null)return dias[i];const t=Object.keys(SAU.dias).sort().reverse().find(x=>SAU.dias[x][k]!=null);return t?Object.assign({dia:t},SAU.dias[t]):null};
+  const ult=k=>{for(let i=dias.length-1;i>=0;i--)if(dias[i][k]!=null)return dias[i];const t=Object.keys(DS).sort().reverse().find(x=>DS[x][k]!=null);return t?Object.assign({dia:t},DS[t]):null};
   const uFc=ult("fcRepouso"), uVfc=ult("vfc"), uVo2=ult("vo2max"), uPeso=ult("peso");
   const ini=dias[0].dia, tr=(SAU.treinos||[]).filter(t=>t.inicio.slice(0,10)>=ini&&t.inicio.slice(0,10)<=fim).sort((a,b)=>b.inicio.localeCompare(a.inicio));
   const trMin=tr.reduce((a,t)=>a+(t.min||0),0), trKcal=tr.reduce((a,t)=>a+(t.kcal||0),0);
