@@ -472,8 +472,10 @@ const num=v=>{if(typeof v==="number")return v;const s=String(v??"").trim().repla
 
 /* nome de máquina: suprime especificações (ex.: "Amarelas") */
 /* 23/12/2026: nome de exercício com cada palavra em maiúscula ("Agachamento livre" vira "Agachamento Livre").
-   Só a primeira letra muda; marcadores entre colchetes ([barras], [seg]) ficam como estão. */
-const maiusc=n=>n.replace(/(^|[\s(\/\\+-])(\p{Ll})/gu,(_,a,l)=>a+l.toUpperCase());
+   Só a primeira letra muda; marcadores entre colchetes ([barras], [seg]) ficam como estão.
+   24/12/2026: palavras de ligação no meio do nome ficam em minúsculas ("Flexão de Punho Barra"). */
+const LIGACAO=/(\s)(a|à|ao|aos|as|às|o|os|e|ou|de|da|do|das|dos|em|no|na|nos|nas|com|sem|para|pra|por|pelo|pela)(?=\s)/gi;
+const maiusc=n=>n.replace(/(^|[\s(\/\\+-])(\p{Ll})/gu,(_,a,l)=>a+l.toUpperCase()).replace(LIGACAO,(_,a,p)=>a+p.toLowerCase());
 const normNome=n=>maiusc(String(n||"")
   .replace(/\s*\bamarel[ao]s?\b/gi,"")
   .replace(/\s*\((?:amarel[ao]s?|pret[ao]s?|nova?s?|velha?s?)?\)/gi,"")

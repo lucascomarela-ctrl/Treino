@@ -1,5 +1,8 @@
 # Changelog
 
+## 24/12/2026 · Nomes dos exercícios: palavras de ligação em minúsculas (publicado no oficial)
+- "de", "da", "com", "na", "em", "ou" e parecidas ficam em minúsculas no meio do nome ("Flexão de Punho Barra"), a pedido do Lucas (`LIGACAO`). No começo do nome seguem com maiúscula.
+
 ## 23/12/2026 · Nomes dos exercícios com iniciais maiúsculas (publicado no oficial)
 - Cada palavra do nome começa com maiúscula ("Agachamento livre" vira "Agachamento Livre"), no histórico, no plano, no treino em andamento, nas sugestões e nos nomes novos (`maiusc` dentro de `normNome`). Marcadores `[barras]` e `[seg]` não mudam.
 - Os dados salvos são acertados ao abrir o app e sobem para a nuvem uma vez, só depois de conferir a versão da nuvem (`nomesMudaram`). Grupamento, família, recordes e volume conferidos iguais com o backup de 267 sessões.

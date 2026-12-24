@@ -28,7 +28,7 @@ GitHub Actions a partir de `app/`) + Cloudflare Worker para o que precisar de ch
   As instruções do projeto Treino no Claude dizem "não converter": divergência em aberto, perguntar antes de mudar.
 - Exercício por tempo (prancha, isometria, `[seg]`): segundos no campo reps; volume = kg × minutos; fora do e1RM.
 - Grupamento pelo nome (`GRUPOS`); remada alta = Dorsais.
-- Nome de exercício: cada palavra começa em maiúscula, inclusive "De", "Com" (`normNome`, 23/12/2026); `[barras]`/`[seg]` ficam em minúsculas. Comparar nomes sempre com `normNome` ou `familiaDe`.
+- Nome de exercício: cada palavra começa em maiúscula, menos as de ligação no meio do nome ("de", "com", "na"; lista `LIGACAO`) (`normNome`, 24/12/2026); `[barras]`/`[seg]` ficam em minúsculas. Comparar nomes sempre com `normNome` ou `familiaDe`.
 - Backup `.json` (`app: "gym-tracker"`) tem que continuar compatível com a função Restaurar.
 
 ## Restrições da máquina do Lucas
