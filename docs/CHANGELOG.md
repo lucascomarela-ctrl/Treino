@@ -1,5 +1,8 @@
 # Changelog
 
+## 28/12/2026 · Janela de concluir exercício não encolhe mais (publicado no oficial)
+- Às vezes o iPhone informa uma área visível minúscula sem o teclado aberto, e a folha "Concluir exercício" virava uma faixa no topo, sem os botões. Agora as folhas ocupam a tela toda pelo CSS e só seguem a medida do iPhone com o teclado aberto (e se a medida for plausível, 120 px ou mais). Vale para todas as janelas do app.
+
 ## 24/12/2026 · Nomes dos exercícios: palavras de ligação em minúsculas (publicado no oficial)
 - "de", "da", "com", "na", "em", "ou" e parecidas ficam em minúsculas no meio do nome ("Flexão de Punho Barra"), a pedido do Lucas (`LIGACAO`). No começo do nome seguem com maiúscula.
 

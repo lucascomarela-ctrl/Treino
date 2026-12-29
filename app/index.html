@@ -136,7 +136,7 @@ body.curto .nav{padding-bottom:6px}
 .mask{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100%);z-index:60;background:rgba(5,6,5,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
   display:flex;align-items:flex-end;justify-content:center}
 .modal{background:var(--card);border:1px solid var(--line);border-bottom:none;border-radius:28px 28px 0 0;width:100%;max-width:560px;
-  padding:10px 20px calc(18px + env(safe-area-inset-bottom));max-height:calc(var(--vvh,100vh) - 44px);overflow:auto;
+  padding:10px 20px calc(18px + env(safe-area-inset-bottom));max-height:calc(100% - 44px);overflow:auto;
   box-shadow:0 -20px 60px rgba(0,0,0,.5);animation:sobe .22s ease-out}
 .modal::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 14px}
 @keyframes sobe{from{transform:translateY(48px);opacity:.5}to{transform:none;opacity:1}}
@@ -553,6 +553,7 @@ let MODAL=null;
 function closeModal(){MODAL=null;$("#modal").innerHTML=""}
 /* abre como folha que sobe de baixo; opts.col empilha os botões (menus) */
 function openModal(html,acoes,opts){
+  try{sincronizarViewport()}catch(e){} /* mede de novo na hora de abrir, sem usar medida velha */
   MODAL={acoes};
   $("#modal").innerHTML=`<div class="mask" onclick="if(event.target===this)modalAcao(-1)">
     <div class="modal" role="dialog" aria-modal="true">${html}
@@ -3626,8 +3627,13 @@ function sincronizarViewport(){
   const vv=window.visualViewport, kb=alturaTeclado(), comTeclado=kb>80&&campoAtivo();
   const st=document.documentElement.style;
   st.setProperty("--acess",comTeclado?kb+"px":"0px");
-  st.setProperty("--vvh",Math.round(vv?vv.height:window.innerHeight)+"px");
-  st.setProperty("--vvt",Math.round(vv?vv.offsetTop:0)+"px");
+  /* 28/12/2026: as folhas (.mask) só seguem a área visível com o teclado aberto. O iPhone às vezes informa uma
+     altura minúscula sem teclado, e a folha virava uma faixa no topo, sem os botões. Sem teclado (ou com medida
+     absurda) as variáveis saem e a folha ocupa a tela toda pelo CSS. */
+  if(comTeclado&&vv.height>=120){
+    st.setProperty("--vvh",Math.round(vv.height)+"px");
+    st.setProperty("--vvt",Math.round(vv.offsetTop)+"px");
+  }else{st.removeProperty("--vvh");st.removeProperty("--vvt")}
   document.body.classList.toggle("kb",comTeclado);
   /* 05/12/2026: no ícone da Tela de Início (modo app) o iOS 26 às vezes informa uma área visível ~59px menor
      que a tela, e a barra de abas sobe deixando uma faixa preta no rodapé. Sem teclado, o #shell passa a ter
