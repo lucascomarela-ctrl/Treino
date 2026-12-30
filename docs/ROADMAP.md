@@ -9,6 +9,7 @@
 ## Depois — aos poucos, um ajuste por vez (a pedido)
 - [x] Marca Gnosys (nome + Estrela do Caos com anilha): aprovar no teste e levar ao oficial (ícone e nome exigem reinstalar o atalho uma vez).
 - [x] Botões − e + na carga e nas reps da tela Treino (12/12/2026).
+- [x] Botões − e + da carga seguem o histórico do exercício na academia (30/12/2026).
 - [x] Página Dieta: meta de macros por objetivo e refeições por foto com IA (17/12/2026).
 - [x] Medidas: filtro de pesagem errada do Apple Saúde não se deixa enganar por leituras erradas seguidas (23/12/2026).
 - [x] Nomes dos exercícios com cada palavra em maiúscula, menos as de ligação (24/12/2026).

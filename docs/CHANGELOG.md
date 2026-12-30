@@ -1,5 +1,10 @@
 # Changelog
 
+## 30/12/2026 · Botões − e + da carga seguem o histórico (publicado no oficial)
+- O − e o + da carga vão para a próxima carga já usada naquele exercício na academia do treino (ex.: Elevação Lateral Halteres na Prime: 8, 10, 12), em vez de um passo fixo por faixa. Além da maior carga usada, somam o salto típico do exercício (12 vai para 14). Carga fora do padrão (14,5) volta para a sequência no primeiro toque.
+- Sem histórico na academia: halteres já usados nela (5 cargas ou mais), depois o exercício em qualquer lugar e, por fim, o passo antigo (`proximaCarga`, `escadaCarga`, `saltoTipico`). Carga que só apareceu em uma série é ignorada. `[barras]` segue de 1 em 1.
+- Carga vazia na primeira série: o + traz a última carga do exercício naquela academia.
+
 ## 28/12/2026 · Janela de concluir exercício não encolhe mais (publicado no oficial)
 - Às vezes o iPhone informa uma área visível minúscula sem o teclado aberto, e a folha "Concluir exercício" virava uma faixa no topo, sem os botões. Agora as folhas ocupam a tela toda pelo CSS e só seguem a medida do iPhone com o teclado aberto (e se a medida for plausível, 120 px ou mais). Vale para todas as janelas do app.
 
