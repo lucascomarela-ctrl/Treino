@@ -1513,16 +1513,74 @@ function difSerie(ex,si,refEf){
    Os botões ficam fora de <label> e não pegam foco,
    então o teclado não abre nem fecha ao tocar neles (iPhone).             */
 const passoCarga=(v,nome)=>/\[barras\]/i.test(String(nome||""))?1:v<10?1:v<30?2.5:v<100?5:10;
+/* 30/12/2026: o − e o + da carga seguem o histórico do exercício na academia do
+   treino. Vão para a próxima carga já usada ali; além do que já foi usado, somam
+   o salto típico do exercício. Sem histórico, vale o passoCarga acima.
+   Ordem: exercício nesta academia → halteres desta academia (se for com halteres
+   e ela tiver 5 cargas ou mais registradas)
+   → exercício em qualquer lugar.                                          */
+function cargasUsadas(filtro){
+  const m=new Map();
+  for(const s of DB.sessions)for(const e of s.exercicios||[]){
+    if(!filtro(s,e))continue;
+    for(const x of e.sets||[]){const c=Math.round(num(x.carga)*100)/100;if(c>0)m.set(c,(m.get(c)||0)+1)}
+  }
+  /* carga que só apareceu em uma série costuma ser engano ou toque a mais no + */
+  const l=[...m].sort((a,b)=>a[0]-b[0]), f=l.filter(x=>x[1]>1);
+  return f.length?f:l;
+}
+const chaveAcad=a=>String(a||"").trim().toLowerCase();
+function escadaCarga(nome,academia){
+  const fam=familiaDe(nome), ac=chaveAcad(academia);
+  if(!fam)return{usadas:[],ref:[]};
+  const geral=cargasUsadas((s,e)=>familiaDe(e.nome)===fam);
+  if(!ac)return{usadas:geral,ref:geral};
+  const aqui=cargasUsadas((s,e)=>chaveAcad(s.academia)===ac&&familiaDe(e.nome)===fam);
+  const hal=/halter/i.test(nome)?cargasUsadas((s,e)=>chaveAcad(s.academia)===ac&&/halter/i.test(e.nome)):[];
+  const usadas=aqui.length?aqui:hal.length>4||!geral.length?hal:geral;
+  /* com menos de 3 cargas aqui não dá para saber o salto: usa o do exercício em geral */
+  return{usadas,ref:usadas.length>2?usadas:hal.length>4||!geral.length?hal:geral};
+}
+/* salto típico perto da carga v: o intervalo mais comum entre as cargas vizinhas */
+function saltoTipico(ref,v,padrao){
+  const perto=ref.map(x=>x[0]).sort((a,b)=>Math.abs(a-v)-Math.abs(b-v)).slice(0,5).sort((a,b)=>a-b), n=new Map();
+  for(let i=1;i<perto.length;i++){const d=Math.round((perto[i]-perto[i-1])*100)/100;if(d>=padrao*0.4&&d<=padrao*2)n.set(d,(n.get(d)||0)+1)}
+  const l=[...n].sort((a,b)=>b[1]-a[1]||Math.abs(a[0]-padrao)-Math.abs(b[0]-padrao));
+  return l.length?l[0][0]:padrao;
+}
+function proximaCarga(v,dir,nome,academia){
+  const padrao=passoCarga(dir<0?v-0.001:v,nome), simples=Math.max(0,Math.round((v+dir*padrao)*100)/100);
+  if(/\[barras\]/i.test(String(nome||"")))return simples;   /* placas: sempre de 1 em 1 */
+  const {usadas,ref}=escadaCarga(nome,academia);if(!usadas.length)return simples;
+  const p=saltoTipico(ref,v,padrao), dist=c=>(c-v)*dir;
+  const adiante=usadas.filter(x=>dist(x[0])>0.001).sort((a,b)=>dist(a[0])-dist(b[0]));
+  /* carga já usada a até um salto e meio: vai nela */
+  if(adiante.length&&dist(adiante[0][0])<=p*1.5+0.001)return adiante[0][0];
+  /* fora do que já foi usado (ou buraco grande): soma o salto, contando a partir da carga usada mais próxima */
+  const base=usadas.map(x=>x[0]).sort((a,b)=>Math.abs(a-v)-Math.abs(b-v))[0];
+  const k=(v-base)/p, alvo=base+p*(dir>0?Math.floor(k+0.001)+1:Math.ceil(k-0.001)-1);
+  return Math.max(0,Math.round(alvo*100)/100);
+}
+/* campo vazio na primeira série: última carga do exercício nesta academia */
+function ultimaCargaAqui(nome,academia){
+  const fam=familiaDe(nome), ac=chaveAcad(academia);let u=null,c=NaN;if(!fam||!ac)return c;
+  for(const s of DB.sessions){
+    if(chaveAcad(s.academia)!==ac||(u&&s.data<u))continue;
+    for(const e of s.exercicios||[])if(familiaDe(e.nome)===fam){const x=(e.sets||[]).find(x=>!x.warm&&num(x.carga)>0);if(x){u=s.data;c=num(x.carga)}}
+  }
+  return c;
+}
 window.passoSerie=(ei,si,campo,dir,btn)=>{
   const ex=UI.novo&&UI.novo.exercicios[ei],x=ex&&ex.sets[si];if(!x)return;
   let v=num(x[campo]);
   if(!isFinite(v)){/* vazio: o + copia a série anterior preenchida */
     for(let i=si-1;i>=0&&!isFinite(v);i--)v=num(ex.sets[i][campo]);
+    if(!isFinite(v)&&campo==="carga"&&dir>0)v=ultimaCargaAqui(ex.nome,UI.novo.academia);
     if(!isFinite(v))v=0;else if(dir>0){dir=0}
   }
   const tempo=ehTempo(ex.nome);
-  const p=campo==="reps"?(tempo?5:1):passoCarga(dir<0?v-0.001:v,ex.nome);
-  v=Math.max(0,Math.round((v+dir*p)*100)/100);
+  if(campo==="carga"){if(dir)v=proximaCarga(v,dir,ex.nome,UI.novo.academia)}
+  else v=Math.max(0,Math.round((v+dir*(tempo?5:1))*100)/100);
   x[campo]=campo==="carga"?cIn(v):String(v);
   const cel=btn&&btn.closest(".cell");
   if(cel){
